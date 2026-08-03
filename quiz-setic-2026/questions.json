@@ -13,7 +13,7 @@
           "enunciado": "É utilizada para proteger contas na internet.",
           "respostasAceitas": ["senha", "senhas", "password", "palavra chave", "palavra-chave"],
           "pontos": 5,
-          "tempoSegundos": 30
+          "tempoSegundos": 12
         },
         {
           "id": "e1_enigma2",
@@ -22,7 +22,7 @@
           "enunciado": "Começa com F e protege redes.",
           "respostasAceitas": ["firewall"],
           "pontos": 5,
-          "tempoSegundos": 20
+          "tempoSegundos": 12
         },
         {
           "id": "e1_cabo1",
@@ -33,7 +33,7 @@
           "opcoes": ["HDMI", "DisplayPort", "VGA", "USB-D"],
           "respostaCorreta": 2,
           "pontos": 5,
-          "tempoSegundos": 20
+          "tempoSegundos": 15
         },
         {
           "id": "e1_cabo2",
@@ -44,7 +44,7 @@
           "opcoes": ["USB-0", "Ethernet", "SD-Card", "USB-B"],
           "respostaCorreta": 1,
           "pontos": 5,
-          "tempoSegundos": 20
+          "tempoSegundos": 15
         },
         {
           "id": "e1_cabo3",
@@ -55,7 +55,7 @@
           "opcoes": ["USB-C", "HDMI", "Lightning", "DVI"],
           "respostaCorreta": 0,
           "pontos": 5,
-          "tempoSegundos": 20
+          "tempoSegundos": 15
         },
         {
           "id": "e1_senha1",
@@ -65,7 +65,7 @@
           "opcoes": ["senha123", "Sen#a!!!", "Password26", "senha!25A"],
           "respostaCorreta": 3,
           "pontos": 5,
-          "tempoSegundos": 20
+          "tempoSegundos": 15
         },
         {
           "id": "e1_senha2",
@@ -75,7 +75,7 @@
           "opcoes": ["7821020302", "#dddO03", "11!@22", "sEfHgYi"],
           "respostaCorreta": 1,
           "pontos": 5,
-          "tempoSegundos": 20
+          "tempoSegundos": 15
         },
         {
           "id": "e1_qrcode1",
@@ -203,7 +203,7 @@
           "id": "e3_video1",
           "tipo": "video_aberta",
           "enunciado": "Quem é o pai descrito neste vídeo?",
-          "video": "/assets/videos/videoPaulo.mp4",
+          "video": "/assets/videos/VideoPaulo.mp4",
           "label": "Vídeo de Paulo",
           "respostaReferencia": "Paulo, Fred, Paulo Frederico, Frederico",
           "pontos": 15,
@@ -213,7 +213,7 @@
           "id": "e3_video2",
           "tipo": "video_aberta",
           "enunciado": "Quem é o pai descrito neste vídeo?",
-          "video": "/assets/videos/videoEdmilson.mp4",
+          "video": "/assets/videos/VideoEdmilson.mp4",
           "label": "Vídeo de Edmilson",
           "respostaReferencia": "Edmilson, Jesus, Ed",
           "pontos": 15,
@@ -223,7 +223,7 @@
           "id": "e3_video3",
           "tipo": "video_aberta",
           "enunciado": "Quem é o pai descrito neste vídeo?",
-          "video": "/assets/videos/videoMichael.mov",
+          "video": "/assets/videos/VideoMichael.MOV",
           "label": "Vídeo de Michael",
           "respostaReferencia": "Michael",
           "pontos": 15,

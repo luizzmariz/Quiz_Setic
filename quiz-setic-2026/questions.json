@@ -204,7 +204,7 @@
           "tipo": "video_aberta",
           "enunciado": "Quem é o pai descrito neste vídeo?",
           "video": "/assets/videos/VideoPaulo.mp4",
-          "label": "Vídeo de Paulo",
+          "label": "",
           "respostaReferencia": "Paulo, Fred, Paulo Frederico, Frederico",
           "pontos": 15,
           "tempoSegundos": 300
@@ -214,7 +214,7 @@
           "tipo": "video_aberta",
           "enunciado": "Quem é o pai descrito neste vídeo?",
           "video": "/assets/videos/VideoEdmilson.mp4",
-          "label": "Vídeo de Edmilson",
+          "label": "",
           "respostaReferencia": "Edmilson, Jesus, Ed",
           "pontos": 15,
           "tempoSegundos": 300
@@ -224,7 +224,7 @@
           "tipo": "video_aberta",
           "enunciado": "Quem é o pai descrito neste vídeo?",
           "video": "/assets/videos/VideoMichael.MOV",
-          "label": "Vídeo de Michael",
+          "label": "",
           "respostaReferencia": "Michael",
           "pontos": 15,
           "tempoSegundos": 300

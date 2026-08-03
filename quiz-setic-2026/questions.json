@@ -1,0 +1,235 @@
+{
+  "titulo": "Quiz Especial – Pais Tech Setic 2026",
+  "etapas": [
+    {
+      "id": "etapa1",
+      "nome": "Desafio Pai Tech",
+      "instrucao": "Pequenos desafios de tecnologia. Cada resposta certa vale pontos!",
+      "perguntas": [
+        {
+          "id": "e1_enigma1",
+          "desafio": "Desafio 1 – Resolva o enigma -",
+          "tipo": "texto",
+          "enunciado": "É utilizada para proteger contas na internet.",
+          "respostasAceitas": ["senha", "senhas", "password", "palavra chave", "palavra-chave"],
+          "pontos": 5,
+          "tempoSegundos": 30
+        },
+        {
+          "id": "e1_enigma2",
+          "desafio": "Desafio 1 – Resolva o enigma -",
+          "tipo": "texto",
+          "enunciado": "Começa com F e protege redes.",
+          "respostasAceitas": ["firewall"],
+          "pontos": 5,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e1_cabo1",
+          "desafio": "Desafio 2 – Identifique os cabos -",
+          "tipo": "escolha",
+          "enunciado": "Qual é este cabo?",
+          "imagem": "/assets/cabos/cabo-VGA.png",
+          "opcoes": ["HDMI", "DisplayPort", "VGA", "USB-D"],
+          "respostaCorreta": 2,
+          "pontos": 5,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e1_cabo2",
+          "desafio": "Desafio 2 – Identifique os cabos -",
+          "tipo": "escolha",
+          "enunciado": "Qual é este cabo?",
+          "imagem": "/assets/cabos/cabo-Ethernet.png",
+          "opcoes": ["USB-0", "Ethernet", "SD-Card", "USB-B"],
+          "respostaCorreta": 1,
+          "pontos": 5,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e1_cabo3",
+          "desafio": "Desafio 2 – Identifique os cabos -",
+          "tipo": "escolha",
+          "enunciado": "Qual é este cabo?",
+          "imagem": "/assets/cabos/cabo-USB-C.png",
+          "opcoes": ["USB-C", "HDMI", "Lightning", "DVI"],
+          "respostaCorreta": 0,
+          "pontos": 5,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e1_senha1",
+          "desafio": "Desafio 3 – Escolha a senha mais segura -",
+          "tipo": "escolha",
+          "enunciado": "Qual dessas senhas é a mais segura?",
+          "opcoes": ["senha123", "Sen#a!!!", "Password26", "senha!25A"],
+          "respostaCorreta": 3,
+          "pontos": 5,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e1_senha2",
+          "desafio": "Desafio 3 – Escolha a senha mais segura -",
+          "tipo": "escolha",
+          "enunciado": "Qual dessas senhas é a mais segura?",
+          "opcoes": ["7821020302", "#dddO03", "11!@22", "sEfHgYi"],
+          "respostaCorreta": 1,
+          "pontos": 5,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e1_qrcode1",
+          "desafio": "Desafio 4 – Resolva o QR Code -",
+          "tipo": "escolha",
+          "enunciado": "Qual cores estão no caminho correto para sair do labirinto?",
+          "imagem": "/assets/qrcode/qrcode-lab1.png",
+          "opcoesTipo": "imagem",
+          "opcoes": [
+            "/assets/qrcode/colors1.png",
+            "/assets/qrcode/colors2.png",
+            "/assets/qrcode/colors3.png",
+            "/assets/qrcode/colors4.png"
+          ],
+          "respostaCorreta": 2,
+          "imagemSolucao": "/assets/qrcode/qrcode-lab1-res.png",
+          "pontos": 20,
+          "tempoSegundos": 105
+        }
+      ]
+    },
+    {
+      "id": "etapa2",
+      "nome": "De quem é esse filho?",
+      "instrucao": "Descubram de quem são os filhos exibidos nas fotos!",
+      "perguntas": [
+        {
+          "id": "e2_filho1",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho1.png",
+          "respostasAceitas": ["Ronayrton", "Rony"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho2",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho2.png",
+          "respostasAceitas": ["Isaac", "Isac"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho3",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho3.png",
+          "respostasAceitas": ["Wellington", "Welington", "Wellinton", "Welinton"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho4",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho4.png",
+          "respostasAceitas": ["Paulo Henrique", "Paulo", "Henrique"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho5",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho5.png",
+          "respostasAceitas": ["Rubens"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho6",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho6.png",
+          "respostasAceitas": ["Samuel"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho7",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho7.png",
+          "respostasAceitas": ["Welkson"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho8",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho8.png",
+          "respostasAceitas": ["Moaberdã", "Moaberdan", "Moab"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho9",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho9.png",
+          "respostasAceitas": ["Fred Carvalho", "Fred", "Carvalho"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        },
+        {
+          "id": "e2_filho10",
+          "tipo": "texto",
+          "enunciado": "De quem é o(a) filho(a)?",
+          "imagem": "/assets/filhos/Filho10.png",
+          "respostasAceitas": ["Alcino"],
+          "pontos": 10,
+          "tempoSegundos": 20
+        }
+      ]
+    },
+    {
+      "id": "etapa3",
+      "nome": "De pai para pai",
+      "instrucao": "Assistam ao vídeo e digitem o nome do pai descrito -",
+      "perguntas": [
+        {
+          "id": "e3_video1",
+          "tipo": "video_aberta",
+          "enunciado": "Quem é o pai descrito neste vídeo?",
+          "video": "/assets/videos/videoPaulo.mp4",
+          "label": "Vídeo de Paulo",
+          "respostaReferencia": "Paulo, Fred, Paulo Frederico, Frederico",
+          "pontos": 15,
+          "tempoSegundos": 300
+        },
+        {
+          "id": "e3_video2",
+          "tipo": "video_aberta",
+          "enunciado": "Quem é o pai descrito neste vídeo?",
+          "video": "/assets/videos/videoEdmilson.mp4",
+          "label": "Vídeo de Edmilson",
+          "respostaReferencia": "Edmilson, Jesus, Ed",
+          "pontos": 15,
+          "tempoSegundos": 300
+        },
+        {
+          "id": "e3_video3",
+          "tipo": "video_aberta",
+          "enunciado": "Quem é o pai descrito neste vídeo?",
+          "video": "/assets/videos/videoMichael.mov",
+          "label": "Vídeo de Michael",
+          "respostaReferencia": "Michael",
+          "pontos": 15,
+          "tempoSegundos": 300
+        }
+      ]
+    }
+  ]
+}

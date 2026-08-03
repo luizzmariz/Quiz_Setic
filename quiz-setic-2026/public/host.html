@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Telão — Quiz Pais Tech Setic 2026</title>
+<link rel="stylesheet" href="/shared.css" />
+<link rel="stylesheet" href="/host.css" />
+</head>
+<body>
+
+<div id="app" class="host-app">
+
+  <!-- LOBBY -->
+  <section id="screen-lobby" class="screen">
+    <div class="lobby-wrap">
+      <div class="eyebrow chip-badge">SETIC // DIA DOS PAIS 2026</div>
+      <h1 class="title mono">Quiz Especial <span class="cursor"></span></h1>
+      <h2 class="subtitle">Pais Tech</h2>
+
+      <div class="lobby-grid">
+        <div class="pin-card">
+          <div class="pin-label">ENTRE EM</div>
+          <div class="pin-url mono" id="join-url">carregando…</div>
+          <div class="pin-label" style="margin-top:18px;">CÓDIGO DA SALA</div>
+          <div class="pin-value mono" id="pin-value">------</div>
+          <div id="qrcode" class="qrcode"></div>
+        </div>
+        <div class="players-card">
+          <div class="players-header">
+            <span>Pais conectados</span>
+            <span class="players-count mono" id="players-count">0</span>
+          </div>
+          <div id="players-list" class="players-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PERGUNTA -->
+  <section id="screen-question" class="screen">
+    <div class="q-top">
+      <div class="chip-badge" id="q-etapa">ETAPA</div>
+      <div class="q-timer">
+        <div class="scanline-bar" style="width:280px"><span id="q-timer-fill"></span></div>
+        <div class="q-timer-num mono" id="q-timer-num">--</div>
+      </div>
+    </div>
+    <div id="q-desafio" class="q-desafio mono"></div>
+    <h2 id="q-enunciado" class="q-enunciado"></h2>
+    <img id="q-imagem" class="q-media" alt="" />
+    <video id="q-video" class="q-media" controls></video>
+    <div id="q-video-fallback" class="q-video-fallback"></div>
+    <div id="q-opcoes" class="q-opcoes"></div>
+    <div class="q-progress mono" id="q-answered-progress">0 / 0 responderam</div>
+  </section>
+
+  <!-- JULGAMENTO (etapa 3) -->
+  <section id="screen-judging" class="screen">
+    <div class="chip-badge">DE PAI PARA PAI — VALIDAÇÃO</div>
+    <h2 id="j-enunciado" class="q-enunciado"></h2>
+    <div id="j-video-label" class="q-desafio mono"></div>
+    <div id="j-list" class="judging-list"></div>
+  </section>
+
+  <!-- REVELAÇÃO -->
+  <section id="screen-reveal" class="screen">
+    <div class="chip-badge">RESULTADO</div>
+    <h2 id="r-enunciado" class="q-enunciado"></h2>
+    <div id="r-stats" class="r-stats mono"></div>
+    <div id="r-solucao" class="r-solucao"></div>
+    <div class="board-title mono">placar parcial <span class="cursor"></span></div>
+    <div id="r-board" class="board-list"></div>
+  </section>
+
+  <!-- PLACAR -->
+  <section id="screen-leaderboard" class="screen">
+    <div class="chip-badge" id="lb-etapa">PLACAR GERAL</div>
+    <h2 class="title mono">Placar <span class="cursor"></span></h2>
+    <div id="lb-board" class="board-list big"></div>
+  </section>
+
+  <!-- FIM -->
+  <section id="screen-end" class="screen">
+    <div class="chip-badge">FIM DE JOGO</div>
+    <h2 class="title mono">Resultado Final <span class="cursor"></span></h2>
+    <div id="podium" class="podium"></div>
+    <div id="end-rest" class="board-list"></div>
+  </section>
+
+  <!-- CONTROLES DO HOST -->
+  <div class="controls">
+    <button id="btn-start" class="btn btn-primary">Iniciar jogo</button>
+    <button id="btn-reveal" class="btn btn-secondary">Revelar agora</button>
+    <button id="btn-judge-confirm" class="btn btn-primary">Confirmar validação</button>
+    <button id="btn-leaderboard" class="btn btn-secondary">Mostrar placar</button>
+    <button id="btn-next" class="btn btn-primary">Próxima pergunta</button>
+    <button id="btn-end" class="btn btn-secondary">Encerrar jogo</button>
+    <button id="btn-restart" class="btn btn-ghost">Reiniciar tudo</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="/host.js"></script>
+</body>
+</html>

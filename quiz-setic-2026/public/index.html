@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>Quiz Pais Tech Setic 2026</title>
+<link rel="stylesheet" href="/shared.css" />
+<link rel="stylesheet" href="/player.css" />
+</head>
+<body>
+
+<div id="app" class="player-app">
+
+  <!-- ENTRAR -->
+  <section id="screen-join" class="screen active">
+    <div class="join-wrap">
+      <div class="chip-badge">SETIC // DIA DOS PAIS 2026</div>
+      <h1 class="title mono">Quiz Especial<span class="cursor"></span></h1>
+      <h2 class="subtitle">Pais Tech</h2>
+      <div class="pin-preview mono" id="pin-preview">sala ------</div>
+
+      <form id="join-form" class="join-form">
+        <label for="name-input" class="join-label">Seu nome</label>
+        <input id="name-input" class="join-input" type="text" maxlength="24" placeholder="ex: Ronayrton" autocomplete="off" required />
+        <button type="submit" class="btn btn-primary btn-block">Entrar no jogo</button>
+      </form>
+      <div id="join-error" class="join-error"></div>
+    </div>
+  </section>
+
+  <!-- AGUARDANDO -->
+  <section id="screen-waiting" class="screen">
+    <div class="center-wrap">
+      <div class="pulse-dot"></div>
+      <h2 class="mono">Você está dentro<span class="cursor"></span></h2>
+      <p class="muted">Olha pro telão — o jogo começa em instantes.</p>
+      <div class="my-name" id="waiting-name"></div>
+    </div>
+  </section>
+
+  <!-- PERGUNTA -->
+  <section id="screen-question" class="screen">
+    <div class="q-header">
+      <div class="chip-badge" id="pq-etapa">ETAPA</div>
+      <div class="pq-timer mono" id="pq-timer">--</div>
+    </div>
+    <h2 id="pq-enunciado" class="pq-enunciado"></h2>
+    <div id="pq-opcoes" class="pq-opcoes"></div>
+    <form id="pq-texto-form" class="pq-texto-form">
+      <input id="pq-texto-input" class="join-input" type="text" placeholder="Digite sua resposta" autocomplete="off" />
+      <button type="submit" class="btn btn-primary btn-block">Enviar resposta</button>
+    </form>
+  </section>
+
+  <!-- ENVIADO -->
+  <section id="screen-submitted" class="screen">
+    <div class="center-wrap">
+      <div class="pulse-dot teal"></div>
+      <h2 class="mono">Resposta enviada!</h2>
+      <p class="muted">Aguarde o resultado no telão.</p>
+    </div>
+  </section>
+
+  <!-- AGUARDANDO VALIDAÇÃO (etapa 3) -->
+  <section id="screen-waiting-judge" class="screen">
+    <div class="center-wrap">
+      <div class="pulse-dot"></div>
+      <h2 class="mono">Resposta enviada!</h2>
+      <p class="muted">O host está conferindo quem acertou. Só um instante...</p>
+    </div>
+  </section>
+
+  <!-- REVELAÇÃO -->
+  <section id="screen-reveal" class="screen">
+    <div class="center-wrap">
+      <div id="reveal-icon" class="reveal-icon"></div>
+      <h2 id="reveal-title" class="mono"></h2>
+      <div id="reveal-points" class="reveal-points mono"></div>
+      <div class="reveal-total">Total: <span id="reveal-total" class="mono"></span> pts</div>
+      <div class="reveal-rank">Posição: <span id="reveal-rank" class="mono"></span></div>
+    </div>
+  </section>
+
+  <!-- PLACAR -->
+  <section id="screen-leaderboard" class="screen">
+    <div class="center-wrap">
+      <h2 class="mono">Placar geral<span class="cursor"></span></h2>
+      <div id="lb-my-position" class="lb-my-position"></div>
+      <p class="muted">Olha o placar completo no telão!</p>
+    </div>
+  </section>
+
+  <!-- FIM -->
+  <section id="screen-end" class="screen">
+    <div class="center-wrap">
+      <div class="chip-badge">FIM DE JOGO</div>
+      <h2 class="mono">Valeu, pai!<span class="cursor"></span></h2>
+      <div id="end-rank" class="end-rank mono"></div>
+      <div id="end-score" class="muted"></div>
+    </div>
+  </section>
+
+</div>
+
+<script src="/player.js"></script>
+</body>
+</html>

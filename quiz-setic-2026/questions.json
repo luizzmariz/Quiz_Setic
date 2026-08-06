@@ -152,7 +152,7 @@
           "tipo": "texto",
           "enunciado": "De quem é o(a) filho(a)?",
           "imagem": "/assets/filhos/Filho6.png",
-          "respostasAceitas": ["Samuel"],
+          "respostasAceitas": ["Samuel","Samuca", "Samu"],
           "pontos": 10,
           "tempoSegundos": 20
         },
@@ -161,7 +161,7 @@
           "tipo": "texto",
           "enunciado": "De quem é o(a) filho(a)?",
           "imagem": "/assets/filhos/Filho7.png",
-          "respostasAceitas": ["Welkson"],
+          "respostasAceitas": ["Welkson", "Coronelzinho", "Coronel"],
           "pontos": 10,
           "tempoSegundos": 20
         },
@@ -201,31 +201,31 @@
       "perguntas": [
         {
           "id": "e3_video1",
-          "tipo": "video_aberta",
+          "tipo": "texto",
           "enunciado": "Quem é o pai descrito neste vídeo?",
           "video": "/assets/videos/VideoPaulo.mp4",
           "label": "",
-          "respostaReferencia": "Paulo, Fred, Paulo Frederico, Frederico",
+          "respostasAceitas": ["Paulo", "Fred", "Paulo Frederico", "Frederico"],
           "pontos": 15,
           "tempoSegundos": 300
         },
         {
           "id": "e3_video2",
-          "tipo": "video_aberta",
+          "tipo": "texto",
           "enunciado": "Quem é o pai descrito neste vídeo?",
           "video": "/assets/videos/VideoEdmilson.mp4",
           "label": "",
-          "respostaReferencia": "Edmilson, Jesus, Ed",
+          "respostasAceitas": ["Edmilson", "Jesus", "Ed"],
           "pontos": 15,
           "tempoSegundos": 300
         },
         {
           "id": "e3_video3",
-          "tipo": "video_aberta",
+          "tipo": "texto",
           "enunciado": "Quem é o pai descrito neste vídeo?",
           "video": "/assets/videos/VideoMichael.MOV",
           "label": "",
-          "respostaReferencia": "Michael",
+          "respostasAceitas": ["Michael"],
           "pontos": 15,
           "tempoSegundos": 300
         }

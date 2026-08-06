@@ -241,6 +241,28 @@ function revealResults(q) {
   state.status = 'reveal';
   const board = leaderboard();
 
+  // NOVO: Calcula as estatísticas de resposta (porcentagens) apenas para múltipla escolha
+  let estatisticas = null;
+  if (q.tipo === 'escolha' || q.tipo === 'escolha_foto') {
+    const contagem = {};
+    if (q.opcoes) {
+      q.opcoes.forEach((_, i) => contagem[i] = 0);
+    }
+    
+    let totalRespondido = 0;
+    for (const ans of state.currentAnswers.values()) {
+      if (ans.value !== undefined && ans.value !== null) {
+        contagem[ans.value] = (contagem[ans.value] || 0) + 1;
+        totalRespondido++;
+      }
+    }
+
+    estatisticas = {};
+    for (const key in contagem) {
+      estatisticas[key] = totalRespondido === 0 ? 0 : Math.round((contagem[key] / totalRespondido) * 100);
+    }
+  }
+
   for (const [playerId, player] of state.players.entries()) {
     const ans = state.currentAnswers.get(playerId);
     send(player.ws, {
@@ -257,6 +279,7 @@ function revealResults(q) {
     type: 'state:reveal',
     pergunta: sanitizeQuestionForHost(q),
     leaderboard: board,
+    estatisticas: estatisticas, // NOVO: Enviando as estatísticas para o telão
   });
 }
 

@@ -68,7 +68,7 @@
         setButtons(['judgeConfirm']);
         break;
       case 'state:reveal':
-        renderReveal(msg.pergunta, msg.leaderboard);
+        renderReveal(msg.pergunta, msg.leaderboard, msg.estatisticas);
         showScreen('reveal');
         setButtons(['leaderboard', 'next']);
         break;
@@ -251,13 +251,61 @@
   }
 
   // ---------- Revelação ----------
-  function renderReveal(q, board) {
+  function renderReveal(q, board, estatisticas) {
     document.getElementById('r-enunciado').textContent = q.enunciado;
+    
+    const statsContainer = document.getElementById('r-stats');
+    statsContainer.innerHTML = ''; // Limpa o conteúdo anterior
+
     let statsText = '';
-    if (q.tipo === 'texto') statsText = `Respostas aceitas: ${q.respostasAceitas.join(', ')}`;
-    else if (q.opcoesTipo === 'imagem') statsText = `Resposta certa: opção ${String.fromCharCode(65 + q.respostaCorreta)}`;
-    else if (q.tipo === 'escolha' || q.tipo === 'escolha_foto') statsText = `Resposta certa: ${q.opcoes[q.respostaCorreta]}`;
-    document.getElementById('r-stats').textContent = statsText;
+    
+    if (q.tipo === 'texto' || q.tipo === 'video_aberta') {
+      statsText = q.respostasAceitas ? `Respostas aceitas: ${q.respostasAceitas.join(', ')}` : '';
+      statsContainer.textContent = statsText;
+    } 
+    else if (q.tipo === 'escolha' || q.tipo === 'escolha_foto') {
+      const corretaIndex = q.respostaCorreta;
+      const textoCorreta = q.opcoesTipo === 'imagem' 
+          ? `Opção ${String.fromCharCode(65 + corretaIndex)}` 
+          : q.opcoes[corretaIndex];
+          
+      // Exibe a resposta correta em destaque
+      const titleEl = document.createElement('div');
+      titleEl.textContent = `Resposta certa: ${textoCorreta}`;
+      titleEl.style.marginBottom = '20px';
+      titleEl.style.color = '#1fd3c4'; // Cor de destaque verde-água
+      statsContainer.appendChild(titleEl);
+
+      // Monta as barras de porcentagem para cada opção
+      if (estatisticas && q.opcoes) {
+        const flexBox = document.createElement('div');
+        flexBox.style.display = 'flex';
+        flexBox.style.gap = '10px';
+        flexBox.style.flexWrap = 'wrap';
+        flexBox.style.justifyContent = 'center';
+
+        q.opcoes.forEach((op, i) => {
+          const pct = estatisticas[i] || 0;
+          const isCorrect = (i === corretaIndex);
+          
+          const item = document.createElement('div');
+          item.style.padding = '8px 16px';
+          item.style.borderRadius = '6px';
+          // Borda colorida se for a certa, cinza se for a errada
+          item.style.border = isCorrect ? '2px solid #1fd3c4' : '1px solid #555';
+          item.style.background = isCorrect ? 'rgba(31, 211, 196, 0.1)' : 'transparent';
+          item.style.color = '#fff';
+          item.style.fontSize = '0.9em';
+          
+          const label = q.opcoesTipo === 'imagem' ? `Opção ${String.fromCharCode(65 + i)}` : op;
+          
+          item.innerHTML = `<span>${label}</span> <strong style="margin-left:8px; font-size:1.2em; color: ${isCorrect ? '#1fd3c4' : '#fff'}">${pct}%</strong>`;
+          flexBox.appendChild(item);
+        });
+        
+        statsContainer.appendChild(flexBox);
+      }
+    }
 
     const solucaoEl = document.getElementById('r-solucao');
     solucaoEl.innerHTML = '';

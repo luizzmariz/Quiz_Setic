@@ -4,31 +4,36 @@
     card: document.getElementById('screen-card'),
   };
   const el = (id) => document.getElementById(id);
+  const DIAGONAIS = [[0, 4, 8], [2, 4, 6]];
 
   let ws;
   let myPlayerId = localStorage.getItem('bingoPlayerId');
-  let cartela = [];
-  let sorteadas = [];
+  let st = null; // último estado recebido
   let bingoMostrado = false;
+  let girando = false;
+
+  // estado da janela de poder
+  const poderUI = { aberta: false, minimizada: false, acao: null, alvoId: null, enviando: false };
 
   function showScreen(name) {
     Object.entries(screens).forEach(([key, s]) => s.classList.toggle('active', key === name));
+  }
+  function sendMsg(msg) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
   }
 
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}/ws`);
     ws.addEventListener('open', () => {
-      if (myPlayerId) ws.send(JSON.stringify({ type: 'player:rejoin', playerId: myPlayerId }));
+      if (myPlayerId) sendMsg({ type: 'player:rejoin', playerId: myPlayerId });
     });
     ws.addEventListener('message', (evt) => handleMessage(JSON.parse(evt.data)));
     ws.addEventListener('close', () => setTimeout(connect, 1500));
   }
 
   // Sinal de vida a cada 25s: evita que a conexão caia por inatividade
-  setInterval(() => {
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
-  }, 25000);
+  setInterval(() => sendMsg({ type: 'ping' }), 25000);
 
   function lerCartelaSalva() {
     try { return JSON.parse(localStorage.getItem('bingoCartela') || 'null'); } catch { return null; }
@@ -47,11 +52,8 @@
       case 'rejoin:fail': {
         // O servidor reiniciou e não conhece mais este celular: devolve a cartela guardada
         const salva = lerCartelaSalva();
-        if (salva && salva.playerId === myPlayerId) {
-          ws.send(JSON.stringify({ type: 'player:restore', ...salva }));
-        } else {
-          handleMessage({ type: 'error', message: 'Sessão não encontrada, entre novamente.' });
-        }
+        if (salva && salva.playerId === myPlayerId) sendMsg({ type: 'player:restore', ...salva });
+        else handleMessage({ type: 'error', message: 'Sessão não encontrada, entre novamente.' });
         break;
       }
 
@@ -79,50 +81,84 @@
         if (msg.tenho && navigator.vibrate) navigator.vibrate(msg.bingo ? [200, 80, 200, 80, 400] : 120);
         break;
 
+      case 'poder:aviso':
+        poderUI.enviando = false;
+        fecharPoder();
+        toast(`${msg.emoji} ${msg.texto}`);
+        if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+        break;
+
+      case 'poder:erro':
+        poderUI.enviando = false;
+        poderUI.alvoId = null;
+        toast('⚠️ ' + msg.message, true);
+        renderPoder();
+        break;
+
       default:
         break;
     }
   }
 
+  // ---------- Estado / cartela ----------
+  function palavraValida(w) {
+    return st.sorteadas.includes(w) && !st.animais.some((a) => a.palavra === w);
+  }
+
   function aplicarEstado(s, palavraNova) {
+    const poderAntes = st ? st.poder : null;
+    st = s;
     myPlayerId = s.playerId;
     localStorage.setItem('bingoPlayerId', myPlayerId);
-    localStorage.setItem('bingoCartela', JSON.stringify({ playerId: s.playerId, name: s.name, cartela: s.cartela, cartelaNum: s.cartelaNum }));
-    cartela = s.cartela;
-    sorteadas = s.sorteadas;
+    localStorage.setItem(
+      'bingoCartela',
+      JSON.stringify({ playerId: s.playerId, name: s.name, cartela: s.cartela, cartelaNum: s.cartelaNum, poder: s.poder, animais: s.animais })
+    );
 
     el('card-num').textContent = 'CARTELA ' + String(s.cartelaNum).padStart(2, '0');
     el('card-name').textContent = s.name;
-    el('card-total').textContent = cartela.length;
+    el('card-total').textContent = s.cartela.length;
 
     renderGrid(palavraNova);
 
-    const qtd = cartela.filter((p) => sorteadas.includes(p)).length;
+    const qtd = s.cartela.filter(palavraValida).length;
     el('card-count').textContent = qtd;
 
-    // Painel da última palavra
-    const box = el('last-draw');
-    if (s.ultima) {
-      el('last-word').textContent = s.ultima;
-      const tenho = cartela.includes(s.ultima);
-      box.classList.toggle('hit', tenho);
-      el('last-label').textContent = tenho ? 'você tem essa! ✓' : `última palavra (${sorteadas.length}ª)`;
-    } else {
-      box.classList.remove('hit');
-      el('last-word').textContent = '···';
-      el('last-label').textContent = s.status === 'lobby' ? 'aguardando o mestre começar' : 'olha pro telão!';
+    // Painel da última palavra (não mexe enquanto a roleta está girando)
+    if (!girando) {
+      const box = el('last-draw');
+      box.classList.toggle('faz', !!s.ultimaEhAnimal);
+      if (s.ultima) {
+        const tenho = s.cartela.includes(s.ultima);
+        box.classList.toggle('hit', tenho);
+        if (s.ultimaEhAnimal) {
+          el('last-word').textContent = '🐾 ' + s.ultima;
+          el('last-label').textContent = 'palavra secreta! os animais foram embora';
+        } else {
+          el('last-word').textContent = s.ultima;
+          el('last-label').textContent = tenho ? 'você tem essa! ✓' : `última palavra (${s.sorteadas.length}ª)`;
+        }
+      } else {
+        box.classList.remove('hit');
+        el('last-word').textContent = '···';
+        el('last-label').textContent = s.status === 'lobby' ? 'aguardando o mestre começar' : 'olha pro telão!';
+      }
     }
 
-    // Linha de status / vencedores
+    // Linha de status
     const status = el('status-line');
-    status.classList.remove('win');
+    status.classList.remove('win', 'warn');
     if (s.bingo) {
       status.textContent = 'BINGO! Você completou a cartela.';
       status.classList.add('win');
+    } else if (s.animais.length) {
+      const r = Math.min(...s.animais.map((a) => a.rodadas));
+      status.textContent = `${s.animais.map((a) => a.emoji).join('')} Tem bicho na sua cartela! Não dá pra bater até ele ir embora (${r === 1 ? 'na próxima rodada' : `em ${r} rodadas`}) ou sair a palavra secreta.`;
+      status.classList.add('warn');
     } else if (s.vencedores && s.vencedores.length) {
       status.textContent = 'Já bateu: ' + s.vencedores.join(', ');
     } else if (s.status !== 'lobby') {
-      const falta = cartela.length - qtd;
+      const falta = s.cartela.length - qtd;
       status.textContent = falta === 1 ? 'Falta só 1 palavra!' : `Faltam ${falta} palavras`;
     } else {
       status.textContent = 'Sua cartela está pronta. Boa sorte!';
@@ -133,7 +169,164 @@
       el('bingo-overlay').classList.add('show');
     }
     if (!s.bingo) bingoMostrado = false;
+
+    // Poder
+    if (s.poder === 'pendente' && poderAntes !== 'pendente') {
+      poderUI.aberta = true;
+      poderUI.minimizada = false;
+      poderUI.acao = null;
+      poderUI.alvoId = null;
+      if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
+    }
+    if (s.poder !== 'pendente') {
+      poderUI.aberta = false;
+      poderUI.minimizada = false;
+    }
+    renderPoder();
   }
+
+  function renderGrid(palavraNova) {
+    const grid = el('bingo-grid');
+    grid.innerHTML = '';
+    const diag = DIAGONAIS.find((d) => d.every((i) => palavraValida(st.cartela[i])));
+    st.cartela.forEach((p, i) => {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.palavra = p;
+      const animal = st.animais.find((a) => a.palavra === p);
+      if (animal) {
+        cell.classList.add('animal');
+        cell.innerHTML = `<span class="bicho"></span><span class="txt small"></span><span class="badge mono"></span>`;
+        cell.querySelector('.bicho').textContent = animal.emoji;
+        cell.querySelector('.txt').textContent = p;
+        cell.querySelector('.badge').textContent = animal.rodadas;
+      } else {
+        const txt = document.createElement('span');
+        txt.className = 'txt';
+        txt.textContent = p;
+        cell.appendChild(txt);
+        if (palavraValida(p)) {
+          if (p === palavraNova) {
+            cell.classList.add('just-marked');
+            requestAnimationFrame(() => requestAnimationFrame(() => cell.classList.add('marked')));
+          } else {
+            cell.classList.add('marked');
+          }
+        }
+      }
+      if (diag && diag.includes(i)) cell.classList.add('diag');
+      grid.appendChild(cell);
+    });
+  }
+
+  // ---------- Poder ----------
+  function renderPoder() {
+    const sheet = el('poder-sheet');
+    const fab = el('poder-fab');
+    const pendente = st && st.poder === 'pendente';
+    sheet.classList.toggle('show', pendente && poderUI.aberta && !poderUI.minimizada);
+    fab.classList.toggle('show', pendente && poderUI.minimizada);
+    if (!pendente) return;
+
+    el('step-escolha').classList.toggle('active', !poderUI.acao);
+    el('step-alvo').classList.toggle('active', !!poderUI.acao);
+    if (!poderUI.acao) return;
+
+    el('alvo-titulo').textContent =
+      poderUI.acao === 'trocar' ? '🔄 Trocar de cartela com quem?' : '🐔 Transformar a palavra de quem?';
+    el('alvo-dica').textContent =
+      poderUI.acao === 'trocar'
+        ? 'Vocês trocam as cartelas inteiras, com o que já estiver marcado.'
+        : 'Uma palavra já marcada dele vira galinha, porco ou vaca por 2 rodadas.';
+
+    const list = el('alvo-list');
+    list.innerHTML = '';
+    if (!st.alvos.length) {
+      list.innerHTML = '<div class="muted alvo-vazio">Nenhum outro jogador disponível agora.</div>';
+    }
+    // se o alvo escolhido sumiu da lista (bateu, saiu), desmarca
+    if (poderUI.alvoId && !st.alvos.some((a) => a.id === poderUI.alvoId)) poderUI.alvoId = null;
+    st.alvos.forEach((a) => {
+      const bloqueado = poderUI.acao === 'animal' && !a.podeAnimal;
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'alvo-row' + (poderUI.alvoId === a.id ? ' selected' : '');
+      row.disabled = bloqueado;
+      row.innerHTML = `<span class="alvo-nome"></span><span class="alvo-info mono"></span>`;
+      row.querySelector('.alvo-nome').textContent = a.name;
+      row.querySelector('.alvo-info').textContent = bloqueado ? 'nada marcado' : `${a.marcadas}/${st.cartela.length}`;
+      row.addEventListener('click', () => {
+        poderUI.alvoId = a.id;
+        renderPoder();
+      });
+      list.appendChild(row);
+    });
+
+    const alvo = st.alvos.find((a) => a.id === poderUI.alvoId);
+    const btn = el('poder-confirmar');
+    btn.disabled = !alvo || poderUI.enviando;
+    btn.textContent = poderUI.enviando
+      ? 'Enviando...'
+      : !alvo
+        ? 'Escolha um jogador'
+        : poderUI.acao === 'trocar'
+          ? `Trocar com ${alvo.name}`
+          : `Transformar ${alvo.name}`;
+  }
+
+  function fecharPoder() {
+    poderUI.aberta = false;
+    poderUI.minimizada = false;
+    poderUI.acao = null;
+    poderUI.alvoId = null;
+    renderPoder();
+  }
+
+  document.querySelectorAll('[data-acao]').forEach((b) =>
+    b.addEventListener('click', () => {
+      poderUI.acao = b.dataset.acao;
+      poderUI.alvoId = null;
+      renderPoder();
+    })
+  );
+  el('poder-voltar').addEventListener('click', () => {
+    poderUI.acao = null;
+    poderUI.alvoId = null;
+    renderPoder();
+  });
+  el('poder-depois').addEventListener('click', () => {
+    poderUI.minimizada = true;
+    renderPoder();
+  });
+  el('poder-fab').addEventListener('click', () => {
+    poderUI.aberta = true;
+    poderUI.minimizada = false;
+    renderPoder();
+  });
+  el('poder-confirmar').addEventListener('click', () => {
+    if (!poderUI.alvoId || poderUI.enviando) return;
+    poderUI.enviando = true;
+    renderPoder();
+    sendMsg({ type: 'player:poder', acao: poderUI.acao, alvoId: poderUI.alvoId });
+    // se nada voltar em alguns segundos, libera o botão de novo
+    setTimeout(() => {
+      if (poderUI.enviando) {
+        poderUI.enviando = false;
+        renderPoder();
+      }
+    }, 5000);
+  });
+
+  let toastTimer;
+  function toast(texto, erro = false) {
+    const t = el('toast');
+    t.textContent = texto;
+    t.classList.toggle('erro', erro);
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), erro ? 4000 : 6500);
+  }
+  el('toast').addEventListener('click', () => el('toast').classList.remove('show'));
 
   // ---------- Roleta no celular ----------
   // O celular não sabe qual palavra saiu: ele só gira pelas palavras que
@@ -142,8 +335,9 @@
 
   function girarRoleta(restantes, duracaoMs) {
     pararRoleta();
+    girando = true;
     const box = el('last-draw');
-    box.classList.remove('hit', 'landed');
+    box.classList.remove('hit', 'landed', 'faz');
     box.classList.add('drawing');
     el('last-label').textContent = 'sorteando...';
     if (!restantes.length) return;
@@ -167,9 +361,8 @@
     const w = el('last-word');
     w.textContent = palavra;
     w.classList.remove('tick');
-    void w.offsetWidth; // reinicia a animação
+    void w.offsetWidth;
     w.classList.add('tick');
-    // a célula da cartela com essa palavra pisca quando a roleta passa por ela
     document.querySelectorAll('.cell.flash').forEach((c) => c.classList.remove('flash'));
     const cell = [...document.querySelectorAll('.cell')].find((c) => c.dataset.palavra === palavra);
     if (cell) cell.classList.add('flash');
@@ -178,6 +371,7 @@
   function pararRoleta() {
     roletaTimers.forEach(clearTimeout);
     roletaTimers = [];
+    girando = false;
     el('last-draw').classList.remove('drawing');
     el('last-word').classList.remove('tick');
     document.querySelectorAll('.cell.flash').forEach((c) => c.classList.remove('flash'));
@@ -190,30 +384,6 @@
     box.classList.add('landed');
   }
 
-  function renderGrid(palavraNova) {
-    const grid = el('bingo-grid');
-    grid.innerHTML = '';
-    cartela.forEach((p) => {
-      const cell = document.createElement('div');
-      cell.className = 'cell';
-      cell.dataset.palavra = p;
-      const txt = document.createElement('span');
-      txt.className = 'txt';
-      txt.textContent = p;
-      cell.appendChild(txt);
-      if (sorteadas.includes(p)) {
-        if (p === palavraNova) {
-          // entra sem risco e anima o risco logo em seguida
-          cell.classList.add('just-marked');
-          requestAnimationFrame(() => requestAnimationFrame(() => cell.classList.add('marked')));
-        } else {
-          cell.classList.add('marked');
-        }
-      }
-      grid.appendChild(cell);
-    });
-  }
-
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
@@ -223,7 +393,7 @@
     const name = el('name-input').value.trim();
     if (!name) return;
     el('join-error').textContent = '';
-    ws.send(JSON.stringify({ type: 'player:join', name }));
+    sendMsg({ type: 'player:join', name });
   });
 
   el('bingo-close').addEventListener('click', () => el('bingo-overlay').classList.remove('show'));

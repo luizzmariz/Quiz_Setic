@@ -48,6 +48,35 @@
     <div class="status-line muted" id="status-line"></div>
   </section>
 
+  <!-- PODER DA DIAGONAL -->
+  <div class="sheet" id="poder-sheet" role="dialog" aria-modal="true">
+    <div class="sheet-card">
+      <div class="sheet-step" id="step-escolha">
+        <div class="sheet-star">⭐</div>
+        <h3 class="mono">Diagonal marcada!</h3>
+        <p class="muted">Você ganhou um poder. Escolha um:</p>
+        <button type="button" class="poder-btn" data-acao="trocar">
+          <span class="poder-emoji">🔄</span>
+          <span><strong>Trocar de cartela</strong><small>com outro jogador, do jeito que estiver</small></span>
+        </button>
+        <button type="button" class="poder-btn" data-acao="animal">
+          <span class="poder-emoji">🐔</span>
+          <span><strong>Transformar em animal</strong><small>uma palavra marcada dele vira bicho por 2 rodadas</small></span>
+        </button>
+        <button type="button" class="link-btn" id="poder-depois">Usar depois</button>
+      </div>
+      <div class="sheet-step" id="step-alvo">
+        <button type="button" class="link-btn back" id="poder-voltar">‹ voltar</button>
+        <h3 id="alvo-titulo" class="alvo-titulo"></h3>
+        <p class="muted alvo-dica" id="alvo-dica"></p>
+        <div class="alvo-list" id="alvo-list"></div>
+        <button type="button" class="btn btn-primary btn-block" id="poder-confirmar" disabled>Escolha um jogador</button>
+      </div>
+    </div>
+  </div>
+  <button type="button" class="poder-fab" id="poder-fab">⭐ Usar poder</button>
+  <div class="toast" id="toast" role="status"></div>
+
   <!-- BINGO! -->
   <div class="bingo-overlay" id="bingo-overlay" aria-live="assertive">
     <div class="bingo-burst mono">BINGO!</div>

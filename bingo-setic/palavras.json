@@ -4,6 +4,8 @@
   "palavrasPorCartela": 9,
   "maxJogadores": 50,
   "tempoAnimacaoMs": 4500,
+  "palavraAnimal": "Fazendinha",
+  "rodadasAnimal": 2,
   "palavras": [
     "GPSJUS",
     "PJe",

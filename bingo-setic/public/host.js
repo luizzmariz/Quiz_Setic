@@ -61,8 +61,11 @@
       case 'draw:start':
         animarSorteio(msg.palavra, msg.restantes, msg.duracaoMs);
         break;
+      case 'evento':
+        mostrarFaixa(msg.emoji, msg.texto);
+        break;
       case 'draw:result':
-        sorteando = false;
+        if (msg.palavra !== null) sorteando = false;
         if (msg.novosVencedores && msg.novosVencedores.length) {
           setTimeout(() => mostrarBingo(msg.novosVencedores), 900);
         }
@@ -88,7 +91,7 @@
     renderGame();
     showScreen('game');
     setButtons(['draw', 'undo', 'restart']);
-    const acabou = st.sorteadas.length >= st.palavras.length;
+    const acabou = st.restantes === 0;
     buttons.draw.disabled = sorteando || st.status === 'drawing' || acabou;
     buttons.draw.textContent = acabou ? 'Todas sorteadas' : 'Sortear palavra';
     buttons.undo.disabled = sorteando || st.sorteadas.length === 0;
@@ -124,7 +127,8 @@
 
   function renderGame() {
     el('game-title').textContent = (st.titulo || 'Bingo').toUpperCase();
-    el('drawn-count').textContent = st.sorteadas.length;
+    const normais = st.sorteadas.filter((w) => w !== st.palavraAnimal);
+    el('drawn-count').textContent = normais.length;
     el('words-total').textContent = st.palavras.length;
 
     const ultima = st.sorteadas[st.sorteadas.length - 1];
@@ -137,13 +141,34 @@
       d.textContent = p;
       board.appendChild(d);
     });
+    // palavra secreta: aparece no quadro só quando está valendo na roleta
+    if (st.animalNaRoleta || ultima === st.palavraAnimal) {
+      const d = document.createElement('div');
+      d.className = 'board-word faz' + (ultima === st.palavraAnimal ? ' last' : '');
+      d.textContent = ultima === st.palavraAnimal ? '🐾 ' + st.palavraAnimal : '🐾 ???';
+      d.title = 'Palavra secreta: só entra na roleta quando tem animal em alguma cartela';
+      board.appendChild(d);
+    }
+
+    // acontecimentos
+    const feed = el('feed');
+    feed.innerHTML = '';
+    (st.eventos || []).slice(0, 6).forEach((e) => {
+      const row = document.createElement('div');
+      row.className = 'feed-row';
+      row.innerHTML = '<span class="feed-emoji"></span><span class="feed-txt"></span>';
+      row.querySelector('.feed-emoji').textContent = e.emoji;
+      row.querySelector('.feed-txt').textContent = e.texto;
+      feed.appendChild(row);
+    });
+    el('feed-panel').style.display = st.eventos && st.eventos.length ? '' : 'none';
 
     // Se não está animando, mostra a última palavra parada no rolo
     if (!sorteando) {
       if (ultima) {
-        setReelStatic(ultima, true);
-        el('draw-label').textContent = 'palavra sorteada';
-        el('draw-number').textContent = `${st.sorteadas.length}ª palavra`;
+        setReelStatic(ultima === st.palavraAnimal ? '🐾 ' + ultima : ultima, true);
+        el('draw-label').textContent = ultima === st.palavraAnimal ? 'palavra secreta! os animais foram embora' : 'palavra sorteada';
+        el('draw-number').textContent = `${st.sorteadas.length}ª rodada`;
       } else {
         resetReel();
       }
@@ -154,14 +179,16 @@
     rank.innerHTML = '';
     st.players.slice(0, 12).forEach((p) => {
       const row = document.createElement('div');
-      const venceu = p.marcadas >= total;
-      row.className = 'rank-row' + (venceu ? ' win' : '');
+      const venceu = p.venceu;
+      row.className = 'rank-row' + (p.venceu ? ' win' : '');
       row.innerHTML = `
         <span class="rank-num">#${String(p.cartelaNum).padStart(2, '0')}</span>
         <span class="rank-name"></span>
+        <span class="rank-tags"></span>
         <span class="rank-bar"><span style="width:${(p.marcadas / total) * 100}%"></span></span>
         <span class="rank-score">${venceu ? 'BINGO' : p.marcadas + '/' + total}</span>`;
       row.querySelector('.rank-name').textContent = p.name;
+      row.querySelector('.rank-tags').textContent = (p.poder === 'pendente' && !p.venceu ? '⭐' : '') + (p.animais || []).join('');
       rank.appendChild(row);
     });
     if (!st.players.length) rank.innerHTML = '<div class="muted">Ninguém entrou ainda.</div>';
@@ -189,6 +216,7 @@
 
   function setReelStatic(palavra, revealed) {
     const w = el('reel-window');
+    w.classList.toggle('faz', palavra.startsWith('🐾'));
     w.classList.remove('spinning');
     w.classList.toggle('revealed', revealed);
     const reel = el('reel');
@@ -236,6 +264,8 @@
 
     const w = el('reel-window');
     const reel = el('reel');
+    const ehAnimal = st && palavra === st.palavraAnimal;
+    w.classList.toggle('faz', ehAnimal);
     w.classList.remove('revealed');
     w.classList.add('spinning');
     reel.style.transition = 'none';
@@ -244,7 +274,7 @@
     seq.forEach((p, i) => {
       const it = document.createElement('div');
       it.className = 'reel-item' + (i === seq.length - 1 ? ' final' : '');
-      it.textContent = p;
+      it.textContent = st && p === st.palavraAnimal ? '🐾 ' + p : p;
       reel.appendChild(it);
       ajustarFonte(it);
     });
@@ -259,7 +289,7 @@
     setTimeout(() => {
       w.classList.remove('spinning');
       w.classList.add('revealed');
-      el('draw-label').textContent = 'palavra sorteada';
+      el('draw-label').textContent = ehAnimal ? 'palavra secreta! os animais foram embora' : 'palavra sorteada';
       ding();
     }, dur);
   }
@@ -303,6 +333,21 @@
   }
   function fanfarra() {
     [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.4, 0.12, i * 0.14, 'triangle'));
+  }
+
+  // ---------- Faixa de anúncio (poderes) ----------
+  let faixaTimer;
+  function mostrarFaixa(emoji, texto) {
+    const f = el('faixa');
+    f.querySelector('.faixa-emoji').textContent = emoji;
+    f.querySelector('.faixa-txt').textContent = texto;
+    f.classList.remove('show');
+    void f.offsetWidth;
+    f.classList.add('show');
+    beep(660, 0.15, 0.1, 0, 'triangle');
+    beep(990, 0.25, 0.1, 0.1, 'triangle');
+    clearTimeout(faixaTimer);
+    faixaTimer = setTimeout(() => f.classList.remove('show'), 5000);
   }
 
   // ---------- BINGO ----------

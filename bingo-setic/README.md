@@ -98,6 +98,33 @@ Outros botões (os três abaixo pedem um segundo clique para confirmar):
 - **Reiniciar bingo**: zera o sorteio e volta ao lobby, mantendo as cartelas de cada pessoa.
 - **Gerar novas cartelas** (no lobby): sorteia combinações novas para todo mundo.
 
+## 3.1 Poderes da diagonal
+
+- Quem marca uma **diagonal** da cartela (as 3 palavras de canto a canto) ganha
+  um poder. Só vale a primeira diagonal de cada cartela.
+- No celular aparece a escolha:
+  - **Trocar de cartela**: a pessoa escolhe outro jogador e os dois trocam de
+    cartela do jeito que estiverem. Se a cartela recebida já tinha diagonal
+    marcada, o poder dela se perde. Se não tinha, quem recebeu pode ganhar o
+    poder quando a diagonal for marcada.
+  - **Transformar em animal**: uma palavra já marcada da cartela do outro
+    jogador vira galinha, porco ou vaca (sorteado). Ela deixa de valer por
+    2 rodadas, e com bicho na cartela não dá pra bater o bingo.
+- **Palavra secreta (Fazendinha)**: só entra na roleta quando existe algum
+  animal em alguma cartela. Quando sai, todos os animais vão embora. Ela pode
+  sair de novo se aparecerem novos animais.
+- O poder pode ser guardado ("Usar depois") e usado a qualquer momento.
+- Quem já bateu o bingo não usa poder nem pode ser alvo.
+- O telão anuncia cada poder usado, com os nomes, e mostra os últimos
+  acontecimentos.
+- Se várias pessoas usarem poder no mesmo jogador ao mesmo tempo, o servidor
+  aplica uma ação de cada vez, na ordem em que chegaram, conferindo tudo de
+  novo antes de cada uma.
+- **Desfazer última** também desfaz os poderes usados depois daquele sorteio.
+
+No `palavras.json`, `palavraAnimal` é o nome da palavra secreta e
+`rodadasAnimal` é quantas rodadas o bicho fica.
+
 ## 4. Bom saber
 
 - Se a pessoa atualizar a página ou cair o Wi-Fi, ela volta pra mesma cartela.

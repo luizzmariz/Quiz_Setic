@@ -307,7 +307,7 @@
 
   // ---------- BINGO ----------
   function mostrarBingo(nomes) {
-    el('bingo-names').textContent = nomes.join(' · ');
+    el('bingo-names').textContent = nomes.map((n) => (typeof n === 'string' ? n : n.name)).join(' · ');
     el('bingo-overlay').classList.add('show');
     fanfarra();
   }

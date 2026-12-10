@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>Bingo Setic</title>
+<link rel="stylesheet" href="/shared.css" />
+<link rel="stylesheet" href="/player.css" />
+</head>
+<body>
+
+<div id="app" class="player-app">
+
+  <!-- ENTRAR -->
+  <section id="screen-join" class="screen active">
+    <div class="join-wrap">
+      <div class="chip-badge">SETIC // BINGO</div>
+      <h1 class="title mono" id="join-title">Bingo Setic<span class="cursor"></span></h1>
+      <h2 class="subtitle" id="join-subtitle">Dinâmica de premiação</h2>
+      <div class="pin-preview mono" id="pin-preview">sala ------</div>
+
+      <form id="join-form" class="join-form">
+        <label for="name-input" class="join-label">Seu nome</label>
+        <input id="name-input" class="join-input" type="text" maxlength="24" placeholder="ex: Mariz" autocomplete="off" required />
+        <button type="submit" class="btn btn-primary btn-block">Pegar minha cartela</button>
+      </form>
+      <div id="join-error" class="join-error"></div>
+    </div>
+  </section>
+
+  <!-- CARTELA -->
+  <section id="screen-card" class="screen">
+    <div class="card-header">
+      <div>
+        <div class="chip-badge" id="card-num">CARTELA 00</div>
+        <div class="card-name mono" id="card-name"></div>
+      </div>
+      <div class="card-count mono"><span id="card-count">0</span>/<span id="card-total">9</span></div>
+    </div>
+
+    <div class="last-draw" id="last-draw">
+      <div class="last-label mono" id="last-label">aguardando o mestre começar</div>
+      <div class="last-word mono" id="last-word">···</div>
+    </div>
+
+    <div class="bingo-grid" id="bingo-grid"></div>
+
+    <div class="status-line muted" id="status-line"></div>
+  </section>
+
+  <!-- BINGO! -->
+  <div class="bingo-overlay" id="bingo-overlay" aria-live="assertive">
+    <div class="bingo-burst mono">BINGO!</div>
+    <p>Sua cartela está completa.<br />Avise o mestre da sala!</p>
+    <button class="btn btn-primary" id="bingo-close">Ver cartela</button>
+  </div>
+
+</div>
+
+<script src="/player.js"></script>
+</body>
+</html>

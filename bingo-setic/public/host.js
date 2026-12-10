@@ -1,0 +1,371 @@
+(function () {
+  const el = (id) => document.getElementById(id);
+  const screens = { lobby: el('screen-lobby'), game: el('screen-game') };
+  const buttons = {
+    start: el('btn-start'),
+    draw: el('btn-draw'),
+    undo: el('btn-undo'),
+    newcards: el('btn-newcards'),
+    restart: el('btn-restart'),
+    recover: el('btn-recover'),
+  };
+
+  let ws;
+  let st = null; // último host:state
+  let sorteando = false;
+  let qrUrl = null;
+
+  function showScreen(name) {
+    Object.entries(screens).forEach(([k, s]) => s.classList.toggle('active', k === name));
+  }
+  function setButtons(visible) {
+    Object.entries(buttons).forEach(([k, b]) => b.classList.toggle('show', visible.includes(k)));
+  }
+  function sendMsg(msg) {
+    if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+  }
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+    ws.addEventListener('open', () => sendMsg({ type: 'host:hello' }));
+    ws.addEventListener('message', (evt) => handleMessage(JSON.parse(evt.data)));
+    ws.addEventListener('close', () => setTimeout(connect, 1500));
+  }
+
+  // Sinal de vida a cada 25s
+  setInterval(() => sendMsg({ type: 'ping' }), 25000);
+
+  // Guarda as palavras sorteadas no navegador do telão, para recuperar o jogo
+  // caso o servidor reinicie no meio da partida.
+  function lerJogoSalvo() {
+    try { return JSON.parse(localStorage.getItem('bingoJogo') || 'null'); } catch { return null; }
+  }
+  function salvarJogo() {
+    if (!st) return;
+    if (st.status !== 'lobby' && st.sorteadas.length) {
+      localStorage.setItem('bingoJogo', JSON.stringify({ sorteadas: st.sorteadas }));
+    }
+  }
+  function limparJogoSalvo() {
+    localStorage.removeItem('bingoJogo');
+  }
+
+  function handleMessage(msg) {
+    switch (msg.type) {
+      case 'host:state':
+        st = msg;
+        salvarJogo();
+        render();
+        break;
+      case 'draw:start':
+        animarSorteio(msg.palavra, msg.restantes, msg.duracaoMs);
+        break;
+      case 'draw:result':
+        sorteando = false;
+        if (msg.novosVencedores && msg.novosVencedores.length) {
+          setTimeout(() => mostrarBingo(msg.novosVencedores), 900);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ---------- Render geral ----------
+  function render() {
+    document.title = 'Telão — ' + (st.titulo || 'Bingo');
+    if (st.status === 'lobby') {
+      renderLobby();
+      showScreen('lobby');
+      const salvo = lerJogoSalvo();
+      const podeRecuperar = salvo && salvo.sorteadas && salvo.sorteadas.length && !st.sorteadas.length;
+      buttons.recover.textContent = podeRecuperar ? `Recuperar jogo (${salvo.sorteadas.length} palavras)` : 'Recuperar jogo';
+      setButtons([...(st.players.length ? ['start'] : []), 'newcards', ...(podeRecuperar ? ['recover'] : [])]);
+      resetReel();
+      return;
+    }
+    renderGame();
+    showScreen('game');
+    setButtons(['draw', 'undo', 'restart']);
+    const acabou = st.sorteadas.length >= st.palavras.length;
+    buttons.draw.disabled = sorteando || st.status === 'drawing' || acabou;
+    buttons.draw.textContent = acabou ? 'Todas sorteadas' : 'Sortear palavra';
+    buttons.undo.disabled = sorteando || st.sorteadas.length === 0;
+  }
+
+  function renderLobby() {
+    el('lobby-title').textContent = st.titulo || 'Bingo Setic';
+    el('lobby-subtitle').textContent = st.subtitulo || '';
+    el('pin-value').textContent = st.pin;
+    el('players-count').textContent = st.players.length;
+    el('players-max').textContent = st.maxJogadores;
+
+    const url = `${location.origin}/`;
+    el('join-url').textContent = url.replace(/^https?:\/\//, '');
+    if (qrUrl !== url && window.QRCode) {
+      qrUrl = url;
+      const holder = el('qrcode');
+      holder.innerHTML = '';
+      QRCode.toCanvas(url, { width: 190, margin: 1 }, (err, canvas) => {
+        if (!err) holder.appendChild(canvas);
+      });
+    }
+
+    const list = el('players-list');
+    list.innerHTML = '';
+    [...st.players].sort((a, b) => a.cartelaNum - b.cartelaNum).forEach((p) => {
+      const chip = document.createElement('div');
+      chip.className = 'player-chip' + (p.connected ? '' : ' off');
+      chip.textContent = p.name;
+      list.appendChild(chip);
+    });
+  }
+
+  function renderGame() {
+    el('game-title').textContent = (st.titulo || 'Bingo').toUpperCase();
+    el('drawn-count').textContent = st.sorteadas.length;
+    el('words-total').textContent = st.palavras.length;
+
+    const ultima = st.sorteadas[st.sorteadas.length - 1];
+    const board = el('board');
+    board.innerHTML = '';
+    st.palavras.forEach((p) => {
+      const d = document.createElement('div');
+      d.className = 'board-word';
+      if (st.sorteadas.includes(p)) d.classList.add(p === ultima ? 'last' : 'drawn');
+      d.textContent = p;
+      board.appendChild(d);
+    });
+
+    // Se não está animando, mostra a última palavra parada no rolo
+    if (!sorteando) {
+      if (ultima) {
+        setReelStatic(ultima, true);
+        el('draw-label').textContent = 'palavra sorteada';
+        el('draw-number').textContent = `${st.sorteadas.length}ª palavra`;
+      } else {
+        resetReel();
+      }
+    }
+
+    const total = st.palavrasPorCartela;
+    const rank = el('ranking');
+    rank.innerHTML = '';
+    st.players.slice(0, 12).forEach((p) => {
+      const row = document.createElement('div');
+      const venceu = p.marcadas >= total;
+      row.className = 'rank-row' + (venceu ? ' win' : '');
+      row.innerHTML = `
+        <span class="rank-num">#${String(p.cartelaNum).padStart(2, '0')}</span>
+        <span class="rank-name"></span>
+        <span class="rank-bar"><span style="width:${(p.marcadas / total) * 100}%"></span></span>
+        <span class="rank-score">${venceu ? 'BINGO' : p.marcadas + '/' + total}</span>`;
+      row.querySelector('.rank-name').textContent = p.name;
+      rank.appendChild(row);
+    });
+    if (!st.players.length) rank.innerHTML = '<div class="muted">Ninguém entrou ainda.</div>';
+
+    el('winners').textContent = st.vencedores.length
+      ? 'Bateram: ' + st.vencedores.map((v) => `${v.name} (${v.rodada}ª)`).join(' · ')
+      : '';
+  }
+
+  // ---------- Rolo / animação ----------
+  function itemHeight() {
+    return el('reel').firstElementChild?.getBoundingClientRect().height || 150;
+  }
+
+  function resetReel() {
+    const w = el('reel-window');
+    w.classList.remove('spinning', 'revealed');
+    const reel = el('reel');
+    reel.style.transition = 'none';
+    reel.style.transform = 'translateY(0)';
+    reel.innerHTML = '<div class="reel-item">···</div>';
+    el('draw-label').textContent = 'aperte SORTEAR (ou espaço)';
+    el('draw-number').textContent = '';
+  }
+
+  function setReelStatic(palavra, revealed) {
+    const w = el('reel-window');
+    w.classList.remove('spinning');
+    w.classList.toggle('revealed', revealed);
+    const reel = el('reel');
+    reel.style.transition = 'none';
+    reel.style.transform = 'translateY(0)';
+    reel.innerHTML = '';
+    const it = document.createElement('div');
+    it.className = 'reel-item final';
+    it.textContent = palavra;
+    reel.appendChild(it);
+    ajustarFonte(it);
+  }
+
+  // Diminui a fonte de palavras longas para caberem em uma linha no rolo
+  // (precisa ser chamada com o item já dentro do rolo, para poder medir)
+  const medidor = document.createElement('canvas').getContext('2d');
+  function ajustarFonte(it) {
+    const max = Math.min(72, Math.max(32, window.innerWidth * 0.046));
+    const cs = getComputedStyle(it);
+    const disponivel = it.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    medidor.font = `${cs.fontWeight} ${max}px ${cs.fontFamily}`;
+    const largura = medidor.measureText(it.textContent).width;
+    const tamanho = largura > disponivel ? Math.max(20, max * (disponivel / largura) * 0.94) : max;
+    it.style.fontSize = tamanho + 'px';
+  }
+
+  function animarSorteio(palavra, restantes, duracaoMs) {
+    sorteando = true;
+    if (st) render();
+    el('draw-label').textContent = 'sorteando...';
+    el('draw-number').textContent = '';
+
+    // Monta a sequência: várias palavras aleatórias e a palavra final por último
+    const pool = restantes.length > 1 ? restantes.filter((p) => p !== palavra) : [palavra];
+    const qtd = Math.max(28, Math.round(duracaoMs / 110));
+    const seq = [];
+    let anterior = null;
+    for (let i = 0; i < qtd; i++) {
+      let p;
+      do { p = pool[Math.floor(Math.random() * pool.length)]; } while (pool.length > 1 && p === anterior);
+      seq.push(p);
+      anterior = p;
+    }
+    seq.push(palavra);
+
+    const w = el('reel-window');
+    const reel = el('reel');
+    w.classList.remove('revealed');
+    w.classList.add('spinning');
+    reel.style.transition = 'none';
+    reel.style.transform = 'translateY(0)';
+    reel.innerHTML = '';
+    seq.forEach((p, i) => {
+      const it = document.createElement('div');
+      it.className = 'reel-item' + (i === seq.length - 1 ? ' final' : '');
+      it.textContent = p;
+      reel.appendChild(it);
+      ajustarFonte(it);
+    });
+
+    const h = itemHeight();
+    const dur = Math.max(1200, duracaoMs - 250);
+    reel.getBoundingClientRect(); // força layout antes de animar
+    reel.style.transition = `transform ${dur}ms cubic-bezier(0.12, 0.72, 0.12, 1)`;
+    reel.style.transform = `translateY(${-(seq.length - 1) * h}px)`;
+
+    ticks(dur);
+    setTimeout(() => {
+      w.classList.remove('spinning');
+      w.classList.add('revealed');
+      el('draw-label').textContent = 'palavra sorteada';
+      ding();
+    }, dur);
+  }
+
+  // ---------- Sons (Web Audio, sem arquivos) ----------
+  let audioCtx = null;
+  function ctx() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { audioCtx = null; }
+    }
+    return audioCtx;
+  }
+  function beep(freq, len, vol, when = 0, type = 'square') {
+    const c = ctx();
+    if (!c) return;
+    const t = c.currentTime + when;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + len + 0.02);
+  }
+  function ticks(dur) {
+    // cliques que vão desacelerando junto com o rolo
+    let t = 0;
+    let gap = 0.05;
+    const fim = dur / 1000 - 0.1;
+    while (t < fim) {
+      beep(900, 0.03, 0.04, t);
+      t += gap;
+      gap *= 1.09;
+    }
+  }
+  function ding() {
+    beep(880, 0.35, 0.12, 0, 'triangle');
+    beep(1320, 0.5, 0.1, 0.12, 'triangle');
+  }
+  function fanfarra() {
+    [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.4, 0.12, i * 0.14, 'triangle'));
+  }
+
+  // ---------- BINGO ----------
+  function mostrarBingo(nomes) {
+    el('bingo-names').textContent = nomes.join(' · ');
+    el('bingo-overlay').classList.add('show');
+    fanfarra();
+  }
+  el('bingo-overlay').addEventListener('click', () => el('bingo-overlay').classList.remove('show'));
+
+  // ---------- Botões ----------
+  function comConfirmacao(btn, acao) {
+    const original = btn.textContent;
+    let armado = false;
+    let timer;
+    btn.addEventListener('click', () => {
+      if (!armado) {
+        armado = true;
+        btn.textContent = 'Clique de novo pra confirmar';
+        btn.classList.add('confirm');
+        timer = setTimeout(() => {
+          armado = false;
+          btn.textContent = original;
+          btn.classList.remove('confirm');
+        }, 3000);
+        return;
+      }
+      clearTimeout(timer);
+      armado = false;
+      btn.textContent = original;
+      btn.classList.remove('confirm');
+      acao();
+    });
+  }
+
+  buttons.start.addEventListener('click', () => { ctx(); sendMsg({ type: 'host:start' }); });
+  buttons.draw.addEventListener('click', () => {
+    if (buttons.draw.disabled) return;
+    ctx();
+    buttons.draw.disabled = true;
+    sendMsg({ type: 'host:draw' });
+  });
+  comConfirmacao(buttons.undo, () => sendMsg({ type: 'host:undo' }));
+  comConfirmacao(buttons.restart, () => { limparJogoSalvo(); sendMsg({ type: 'host:restart' }); });
+  comConfirmacao(buttons.newcards, () => { limparJogoSalvo(); sendMsg({ type: 'host:restart', novasCartelas: true }); });
+  buttons.start.addEventListener('click', limparJogoSalvo);
+  buttons.recover.addEventListener('click', () => {
+    const salvo = lerJogoSalvo();
+    if (salvo) sendMsg({ type: 'host:restore', sorteadas: salvo.sorteadas });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' && e.code !== 'Enter') return;
+    if (el('bingo-overlay').classList.contains('show')) {
+      el('bingo-overlay').classList.remove('show');
+      e.preventDefault();
+      return;
+    }
+    if (screens.game.classList.contains('active') && !buttons.draw.disabled) {
+      e.preventDefault();
+      buttons.draw.click();
+    }
+  });
+
+  connect();
+})();

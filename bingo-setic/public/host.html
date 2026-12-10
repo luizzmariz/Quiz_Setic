@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Telão — Bingo Setic</title>
+<link rel="stylesheet" href="/shared.css" />
+<link rel="stylesheet" href="/host.css" />
+</head>
+<body>
+
+<div id="app" class="host-app">
+
+  <!-- LOBBY -->
+  <section id="screen-lobby" class="screen">
+    <div class="lobby-wrap">
+      <div class="eyebrow chip-badge">SETIC // BINGO</div>
+      <h1 class="title mono"><span id="lobby-title">Bingo Setic</span> <span class="cursor"></span></h1>
+      <h2 class="subtitle" id="lobby-subtitle">Dinâmica de premiação</h2>
+
+      <div class="lobby-grid">
+        <div class="pin-card">
+          <div class="pin-label">ENTRE EM</div>
+          <div class="pin-url mono" id="join-url">carregando…</div>
+          <div class="pin-label" style="margin-top:18px;">CÓDIGO DA SALA</div>
+          <div class="pin-value mono" id="pin-value">------</div>
+          <div id="qrcode" class="qrcode"></div>
+        </div>
+        <div class="players-card">
+          <div class="players-header">
+            <span>Cartelas distribuídas</span>
+            <span class="players-count mono"><span id="players-count">0</span>/<span id="players-max">50</span></span>
+          </div>
+          <div id="players-list" class="players-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- JOGO -->
+  <section id="screen-game" class="screen">
+    <div class="game-top">
+      <div class="chip-badge" id="game-title">BINGO SETIC</div>
+      <div class="game-counter mono">sorteadas <span id="drawn-count">0</span>/<span id="words-total">27</span></div>
+    </div>
+
+    <div class="game-grid">
+      <div class="draw-stage">
+        <div class="draw-label mono" id="draw-label">aperte SORTEAR (ou espaço)</div>
+        <div class="reel-window" id="reel-window">
+          <div class="reel" id="reel"><div class="reel-item">···</div></div>
+        </div>
+        <div class="draw-number mono" id="draw-number"></div>
+        <div class="winners" id="winners"></div>
+      </div>
+
+      <div class="side">
+        <div class="panel">
+          <div class="panel-title mono">palavras</div>
+          <div class="board" id="board"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title mono">quem está mais perto</div>
+          <div class="ranking" id="ranking"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OVERLAY DE BINGO -->
+  <div class="bingo-overlay" id="bingo-overlay">
+    <div class="bingo-burst mono">BINGO!</div>
+    <div class="bingo-names" id="bingo-names"></div>
+    <div class="muted mono">clique para continuar</div>
+  </div>
+
+  <!-- CONTROLES -->
+  <div class="controls">
+    <button id="btn-recover" class="btn btn-primary">Recuperar jogo</button>
+    <button id="btn-start" class="btn btn-primary">Iniciar bingo</button>
+    <button id="btn-draw" class="btn btn-primary">Sortear palavra</button>
+    <button id="btn-undo" class="btn btn-secondary">Desfazer última</button>
+    <button id="btn-newcards" class="btn btn-ghost">Gerar novas cartelas</button>
+    <button id="btn-restart" class="btn btn-ghost">Reiniciar bingo</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="/host.js"></script>
+</body>
+</html>

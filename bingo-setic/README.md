@@ -1,0 +1,107 @@
+# Bingo Setic
+
+Bingo de palavras ao vivo, feito em cima da mesma base do Quiz Setic
+(Node.js + Express + WebSocket, mesmo visual). Um telão mostra o sorteio e
+cada pessoa acompanha a própria cartela pelo celular.
+
+- 27 palavras no total, cartelas de 9 palavras
+- Até 50 pessoas, cada uma com uma combinação de palavras **diferente**
+  (as palavras são distribuídas de forma equilibrada: cada uma aparece em 16 ou 17 cartelas)
+- O mestre roda uma roleta animada no telão; quando ela para, a palavra
+  aparece e é **riscada automaticamente** na cartela de quem tem
+- Quem completa as 9 palavras recebe "BINGO!" no celular e o telão anuncia o nome
+
+## 1. Rodar
+
+Precisa do [Node.js](https://nodejs.org) 18 ou superior.
+
+```bash
+cd bingo-setic
+npm install
+npm start
+```
+
+- Telão (mestre da sala): `http://localhost:3000/host.html`
+- Jogadores: `http://SEU-IP:3000/` ou o QR code que aparece no telão
+
+Se o Quiz estiver rodando ao mesmo tempo, use outra porta:
+`PORT=3001 npm start` (no Windows PowerShell: `$env:PORT=3001; npm start`).
+
+## 1.1 Publicar na internet (Render), para jogar sem Wi-Fi em comum
+
+Assim cada pessoa entra pelo 4G ou por qualquer Wi-Fi.
+
+1. Entre em [render.com](https://render.com) com a conta do GitHub.
+2. **New > Web Service** e escolha o repositório `Quiz_Setic`.
+3. Preencha:
+   - **Branch**: a branch onde está o bingo
+   - **Root Directory**: `bingo-setic`
+   - **Build Command**: `npm install`
+   - **Start Command**: `npm start`
+   - **Health Check Path**: `/health`
+   - **Instance Type**: Free (ou Starter, que não desliga sozinho)
+4. Depois do deploy, o telão fica em `https://SEU-SERVICO.onrender.com/host.html`
+   e o QR code já aponta para o endereço público.
+
+**Plano gratuito:** o Render desliga o serviço depois de 15 minutos sem
+movimento e leva cerca de 1 minuto para religar. Por isso:
+
+- Abra o telão uns 5 minutos antes de chamar as pessoas.
+- Celulares e telão mandam um "sinal de vida" a cada 25s, então com o jogo
+  aberto o servidor não dorme.
+- Se mesmo assim o servidor reiniciar no meio do jogo, ninguém perde nada:
+  os celulares devolvem a cartela sozinhos ao reconectar, e no telão aparece
+  o botão **Recuperar jogo (N palavras)**, que restaura as palavras já sorteadas.
+
+Ao mudar `palavras.json`, faça commit e push: o Render publica a nova versão
+sozinho (isso reinicia o servidor, então não faça durante o jogo).
+
+**Plano B sem conta:** com o servidor rodando no notebook, rode
+`cloudflared tunnel --url http://localhost:3000` e abra o telão pelo endereço
+`https://....trycloudflare.com/host.html` que ele mostrar. O endereço muda a
+cada vez, então use o QR code do telão.
+
+## 2. Editar as palavras
+
+Tudo fica em `palavras.json`:
+
+```json
+{
+  "titulo": "Bingo Setic",
+  "subtitulo": "Dinâmica de premiação",
+  "palavrasPorCartela": 9,
+  "maxJogadores": 50,
+  "tempoAnimacaoMs": 4500,
+  "palavras": ["Palavra 01", "Palavra 02", "..."]
+}
+```
+
+- Troque os 27 itens de `palavras` pelas palavras reais (as que estão lá são só marcadores).
+- `tempoAnimacaoMs` é a duração da roleta em milissegundos.
+- Depois de editar, pare o servidor (Ctrl+C) e rode `npm start` de novo.
+
+## 3. Durante o jogo (mestre)
+
+1. Abra o telão. As pessoas entram pelo link/QR code, digitam o nome e já
+   recebem a cartela (aparece "CARTELA 01", "CARTELA 02"...).
+2. Clique **Iniciar bingo**.
+3. Clique **Sortear palavra** (ou aperte **espaço**). A roleta gira, para na
+   palavra, e ela é riscada nos celulares de quem tem.
+4. O painel da direita mostra as 27 palavras (sorteadas em verde, a última em
+   amarelo) e quem está mais perto de completar.
+5. Quando alguém completa a cartela, o telão mostra **BINGO!** com o nome.
+   Clique na tela (ou espaço) pra fechar e seguir sorteando, se quiser 2º e 3º lugar.
+
+Outros botões (os três abaixo pedem um segundo clique para confirmar):
+
+- **Desfazer última**: tira a última palavra sorteada (caso tenha sorteado sem querer).
+- **Reiniciar bingo**: zera o sorteio e volta ao lobby, mantendo as cartelas de cada pessoa.
+- **Gerar novas cartelas** (no lobby): sorteia combinações novas para todo mundo.
+
+## 4. Bom saber
+
+- Se a pessoa atualizar a página ou cair o Wi-Fi, ela volta pra mesma cartela.
+- A 51ª pessoa vê "sala cheia".
+- Se o servidor reiniciar, os celulares recuperam a própria cartela e o telão
+  oferece **Recuperar jogo**. Para começar do zero de verdade, use
+  **Reiniciar bingo** ou **Gerar novas cartelas**.

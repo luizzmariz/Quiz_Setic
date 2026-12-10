@@ -12,6 +12,8 @@
     kickall: el('btn-kickall'),
   };
   let resultadoMostrado = null;
+  let palavraArmada = null; // palavra clicada uma vez no quadro, esperando o 2º clique
+  let armadaTimer = null;
 
   let ws;
   let st = null; // último host:state
@@ -149,11 +151,13 @@
     const ultima = st.sorteadas[st.sorteadas.length - 1];
     const board = el('board');
     board.innerHTML = '';
+    const podeEscolher = st.status === 'playing' && !sorteando;
     st.palavras.forEach((p) => {
       const d = document.createElement('div');
       d.className = 'board-word';
       if (st.sorteadas.includes(p)) d.classList.add(p === ultima ? 'last' : 'drawn');
       d.textContent = p;
+      if (podeEscolher && !st.sorteadas.includes(p)) tornarEscolhivel(d, p, p);
       board.appendChild(d);
     });
     // palavra secreta: aparece no quadro só quando está valendo na roleta
@@ -162,6 +166,7 @@
       d.className = 'board-word faz' + (ultima === st.palavraAnimal ? ' last' : '');
       d.textContent = ultima === st.palavraAnimal ? '🐾 ' + st.palavraAnimal : '🐾 ???';
       d.title = 'Palavra secreta: só entra na roleta quando tem animal em alguma cartela';
+      if (podeEscolher && st.animalNaRoleta) tornarEscolhivel(d, st.palavraAnimal, '🐾 ???');
       board.appendChild(d);
     }
 
@@ -213,6 +218,35 @@
       : '';
   }
 
+  // ---------- Escolher a palavra no quadro ----------
+  // 1º clique marca a palavra, 2º clique (em até 4s) sorteia ela
+  function tornarEscolhivel(d, palavra, rotulo) {
+    d.classList.add('pick');
+    d.title = 'Clique para escolher esta palavra';
+    if (palavraArmada === palavra) {
+      d.classList.add('armed');
+      d.textContent = `▶ ${rotulo}?`;
+      d.title = 'Clique de novo para sortear esta palavra';
+    }
+    d.addEventListener('click', () => {
+      if (sorteando || buttons.draw.disabled) return;
+      ctx();
+      clearTimeout(armadaTimer);
+      if (palavraArmada === palavra) {
+        palavraArmada = null;
+        buttons.draw.disabled = true;
+        sendMsg({ type: 'host:draw', palavra });
+        return;
+      }
+      palavraArmada = palavra;
+      armadaTimer = setTimeout(() => {
+        palavraArmada = null;
+        if (st) render();
+      }, 4000);
+      render();
+    });
+  }
+
   // ---------- Rolo / animação ----------
   function itemHeight() {
     return el('reel').firstElementChild?.getBoundingClientRect().height || 150;
@@ -225,7 +259,7 @@
     reel.style.transition = 'none';
     reel.style.transform = 'translateY(0)';
     reel.innerHTML = '<div class="reel-item">···</div>';
-    el('draw-label').textContent = 'aperte SORTEAR (ou espaço)';
+    el('draw-label').textContent = 'aperte SORTEAR (ou espaço) ou escolha uma palavra no quadro';
     el('draw-number').textContent = '';
   }
 
@@ -260,6 +294,8 @@
 
   function animarSorteio(palavra, restantes, duracaoMs) {
     sorteando = true;
+    palavraArmada = null;
+    clearTimeout(armadaTimer);
     if (st) render();
     el('draw-label').textContent = 'sorteando...';
     el('draw-number').textContent = '';

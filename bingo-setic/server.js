@@ -311,11 +311,13 @@ function fotografar() {
   });
 }
 
-function sortear() {
+// escolhida: palavra que o mestre clicou no quadro (opcional). Sem ela, sorteia.
+function sortear(escolhida) {
   if (state.status !== 'playing') return;
   const lista = restantes();
   if (lista.length === 0) return;
-  const palavra = sortear1(lista);
+  if (escolhida !== undefined && !lista.includes(escolhida)) return; // já saiu ou não vale agora
+  const palavra = escolhida !== undefined ? escolhida : sortear1(lista);
   state.historico.push(fotografar());
   state.historico = state.historico.slice(-40);
   state.status = 'drawing';
@@ -694,7 +696,7 @@ wss.on('connection', (ws) => {
         if (hostSockets.has(ws)) iniciar();
         break;
       case 'host:draw':
-        if (hostSockets.has(ws)) sortear();
+        if (hostSockets.has(ws)) sortear(typeof msg.palavra === 'string' ? msg.palavra : undefined);
         break;
       case 'host:undo':
         if (hostSockets.has(ws)) desfazerUltimo();

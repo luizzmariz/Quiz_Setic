@@ -99,6 +99,15 @@
 .rank-score { font-family: var(--font-display); color: var(--teal); min-width: 40px; text-align: right; }
 .rank-row.win .rank-score { color: var(--amber); }
 
+.board-word.pick { cursor: pointer; }
+.board-word.pick:hover { border-color: var(--amber-dim); color: var(--text); }
+.board-word.armed {
+  border-color: var(--amber); color: var(--amber); background: rgba(255, 176, 32, 0.12);
+  border-style: solid; animation: armada 0.8s ease-in-out infinite alternate;
+}
+@keyframes armada { from { box-shadow: 0 0 0 0 rgba(255, 176, 32, 0.0); } to { box-shadow: 0 0 0 4px rgba(255, 176, 32, 0.25); } }
+.draw-label .dica { opacity: 0.7; }
+
 /* ---------- Poderes / palavra secreta ---------- */
 .board-word.faz { border-style: dashed; border-color: #c98bff; color: #d9b0ff; background: rgba(201, 139, 255, 0.08); }
 .board-word.faz.last { background: #c98bff; color: #1d0b2e; border-style: solid; }

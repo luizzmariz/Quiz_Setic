@@ -87,6 +87,10 @@ Tudo fica em `palavras.json`:
 2. Clique **Iniciar bingo**.
 3. Clique **Sortear palavra** (ou aperte **espaço**). A roleta gira, para na
    palavra, e ela é riscada nos celulares de quem tem.
+   Se preferir escolher a palavra, clique nela no quadro de palavras (ela fica
+   amarela com "▶ palavra?") e clique de novo em até 4 segundos. A roleta gira
+   e para nela, igual ao sorteio normal. Quando houver animal em alguma
+   cartela, o quadradinho "🐾 ???" da palavra secreta também pode ser escolhido.
 4. O painel da direita mostra as 27 palavras (sorteadas em verde, a última em
    amarelo) e quem está mais perto de completar.
 5. Quando alguém completa a cartela, **a partida acaba para todo mundo**: o

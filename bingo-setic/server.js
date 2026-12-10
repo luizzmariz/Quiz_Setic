@@ -10,6 +10,12 @@
 // - Palavra secreta (Fazendinha): só entra no sorteio quando existe animal em alguma
 //   cartela. Quando sai, todos os animais vão embora.
 //
+// Marcação: cada jogador marca as próprias palavras (toque + confirmação). Ao marcar as 9,
+// o BINGO é anunciado para todos e a partida para. O mestre vê quais marcações conferem
+// e pode cancelar um bingo falso: as palavras marcadas que não saíram são desmarcadas e o
+// jogo continua. Enquanto o bingo está na tela, outros jogadores ainda podem completar a
+// cartela: aí vira EMPATE e o mestre desempata.
+//
 // O Node processa uma mensagem de cada vez, então dois jogadores usando poder no mesmo
 // alvo ao mesmo tempo são tratados em sequência: cada ação é validada no momento em que
 // é aplicada (o poder ainda está disponível? o alvo ainda existe? ainda não bateu?).
@@ -83,13 +89,13 @@ const state = {
   pin: gerarPin(),
   status: 'lobby', // lobby | playing | drawing | ended
   partida: 1,
-  resultado: null, // { tipo: 'vencedor', vencedor } | { tipo: 'empate', empatados: [] }
   campeoes: [], // [{ partida, name }] vencedores das partidas anteriores
   cartelas: gerarCartelas(MAX_JOGADORES),
   cards: new Map(),
   sorteadas: [], // em ordem; a palavra animal pode aparecer mais de uma vez
   sorteando: null,
-  vencedores: [], // [{ id, name, cartelaNum, rodada }]
+  bingos: [], // pedidos de BINGO da partida, em ordem: [{ id, name, cartelaNum, rodada }]
+  vencedorEscolhido: null, // id escolhido pelo mestre no desempate
   eventos: [], // mais recente primeiro
   historico: [], // fotos do estado antes de cada sorteio (para desfazer)
   players: new Map(),
@@ -109,7 +115,9 @@ function broadcastHosts(msg) {
 
 const chaveCartela = (c) => [...c].sort().join('|');
 const cardDe = (playerId) => state.cards.get(state.players.get(playerId)?.cardId);
-const jaVenceu = (playerId) => state.vencedores.some((v) => v.id === playerId);
+// "jaVenceu" = pediu BINGO nesta partida (o mestre ainda pode cancelar)
+const jaVenceu = (playerId) => state.bingos.some((v) => v.id === playerId);
+const sorteada = (w) => state.sorteadas.includes(w);
 const temAnimalAtivo = () => [...state.players.values()].some((p) => state.cards.get(p.cardId).animais.length > 0);
 
 function restantes() {
@@ -119,21 +127,29 @@ function restantes() {
   return lista;
 }
 
+// palavra que já saiu e não está coberta por bicho
 function valida(card, w) {
-  return state.sorteadas.includes(w) && !card.animais.some((a) => a.palavra === w);
+  return sorteada(w) && !card.animais.some((a) => a.palavra === w);
 }
+// quantas palavras o jogador marcou E que conferem (o que o telão mostra como "certas")
 function marcadas(card) {
-  return card.palavras.filter((w) => valida(card, w)).length;
+  return card.marcadas.filter((w) => valida(card, w)).length;
 }
+// marcadas pelo jogador que ainda não saíram
+function erradas(card) {
+  return card.marcadas.filter((w) => !sorteada(w));
+}
+// diagonal só conta se o jogador marcou as 3 e elas realmente saíram
 function temDiagonal(card) {
-  return DIAGONAIS.some((d) => d.every((i) => valida(card, card.palavras[i])));
+  return DIAGONAIS.some((d) => d.every((i) => card.marcadas.includes(card.palavras[i]) && valida(card, card.palavras[i])));
 }
-function completa(card) {
-  return card.animais.length === 0 && card.palavras.every((w) => state.sorteadas.includes(w));
+// o jogador marcou todas as palavras (certas ou não: quem confere é o mestre)
+function todasMarcadas(card) {
+  return card.palavras.every((w) => card.marcadas.includes(w));
 }
 
 function criarCard(palavras, num) {
-  const card = { id: proximoCardId++, num, palavras, poder: 'nenhum', animais: [] };
+  const card = { id: proximoCardId++, num, palavras, poder: 'nenhum', animais: [], marcadas: [] };
   state.cards.set(card.id, card);
   return card;
 }
@@ -167,6 +183,8 @@ function publicPlayerList() {
         name: p.name,
         cartelaNum: c.num,
         marcadas: marcadas(c),
+        marcou: c.marcadas.length,
+        erradas: erradas(c).length,
         animais: c.animais.map((a) => ANIMAIS[a.animal].emoji),
         poder: c.poder,
         venceu: jaVenceu(id),
@@ -184,14 +202,13 @@ function hostSnapshot() {
     subtitulo: config.subtitulo,
     status: state.status,
     partida: state.partida,
-    resultado: state.resultado,
+    resultado: resultadoHost(),
     campeoes: state.campeoes,
     palavras: PALAVRAS,
     palavraAnimal: FAZ,
     sorteadas: state.sorteadas,
     animalNaRoleta: temAnimalAtivo(),
     restantes: restantes().length,
-    vencedores: state.vencedores,
     eventos: state.eventos.slice(0, 8),
     players: publicPlayerList(),
     maxJogadores: MAX_JOGADORES,
@@ -209,7 +226,7 @@ function alvosPara(playerId) {
         name: p.name,
         cartelaNum: c.num,
         marcadas: marcadas(c),
-        podeAnimal: c.palavras.some((w) => valida(c, w)),
+        podeAnimal: c.palavras.some((w) => valida(c, w)), // precisa ter palavra que já saiu
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -233,20 +250,48 @@ function playerSnapshot(id) {
     partida: state.partida,
     resultado: resultadoPara(id),
     animais: c.animais.map((a) => ({ ...a, emoji: ANIMAIS[a.animal].emoji })),
+    marcadas: c.marcadas,
     sorteadas: state.sorteadas,
     ultima,
     ultimaEhAnimal: ultima === FAZ,
     bingo: venceu,
-    vencedores: state.vencedores.map((v) => v.name),
     alvos: poder === 'pendente' && (state.status === 'playing' || state.status === 'drawing') ? alvosPara(id) : [],
   };
 }
 
-function resultadoPara(id) {
-  const r = state.resultado;
+function resultadoAtual() {
+  const b = state.bingos;
+  if (!b.length) return null;
+  if (b.length === 1) return { tipo: 'vencedor', vencedor: b[0] };
+  const escolhido = b.find((v) => v.id === state.vencedorEscolhido);
+  if (escolhido) return { tipo: 'vencedor', vencedor: escolhido, desempate: true };
+  return { tipo: 'empate', empatados: b };
+}
+
+// para o telão: cada pedido de bingo com o que confere e o que não confere
+function resultadoHost() {
+  const r = resultadoAtual();
   if (!r) return null;
-  if (r.tipo === 'vencedor') return { tipo: 'vencedor', nomes: [r.vencedor.name], euVenci: r.vencedor.id === id };
-  return { tipo: 'empate', nomes: r.empatados.map((v) => v.name), euVenci: r.empatados.some((v) => v.id === id) };
+  const info = (v) => {
+    const c = cardDe(v.id);
+    const errs = c ? erradas(c) : [];
+    return { ...v, erradas: errs, confere: !!c && errs.length === 0 };
+  };
+  return {
+    ...r,
+    vencedor: r.vencedor ? info(r.vencedor) : undefined,
+    pedidos: state.bingos.map(info),
+  };
+}
+
+function resultadoPara(id) {
+  const r = resultadoAtual();
+  if (!r) return null;
+  const nomes = state.bingos.map((v) => v.name);
+  if (r.tipo === 'vencedor') {
+    return { tipo: 'vencedor', nomes: [r.vencedor.name], euVenci: r.vencedor.id === id, pedi: jaVenceu(id), desempate: !!r.desempate, todos: nomes };
+  }
+  return { tipo: 'empate', nomes, euVenci: jaVenceu(id), pedi: jaVenceu(id) };
 }
 
 function broadcastHostState() {
@@ -262,37 +307,80 @@ function broadcastTudo() {
   broadcastPlayersState();
 }
 
-// Depois de qualquer mudança: quem ganhou poder? quem bateu?
-function verificarPoderesEVencedores() {
-  const novosVencedores = [];
+// Depois de qualquer mudança: quem completou uma diagonal (marcada e conferida) ganha poder
+function verificarPoderes() {
+  if (state.status !== 'playing' && state.status !== 'drawing') return;
   for (const [id, p] of state.players.entries()) {
     if (jaVenceu(id)) continue;
     const c = state.cards.get(p.cardId);
-    if (completa(c)) {
-      const v = { id, name: p.name, cartelaNum: c.num, rodada: state.sorteadas.length };
-      state.vencedores.push(v);
-      novosVencedores.push(v);
-      evento('🎉', `${p.name} bateu o BINGO!`);
-      continue; // quem bateu não usa poder
-    }
     if (c.poder === 'nenhum' && temDiagonal(c)) {
       c.poder = 'pendente';
       evento('⭐', `${p.name} marcou uma diagonal e ganhou um poder!`, true);
     }
   }
-  return novosVencedores;
 }
 
-// Usado só ao restaurar depois de o servidor reiniciar
-function recalcularVencedores() {
-  const lista = [];
-  for (const [id, p] of state.players.entries()) {
-    const c = state.cards.get(p.cardId);
-    if (!completa(c)) continue;
-    const idx = c.palavras.map((w) => state.sorteadas.indexOf(w));
-    lista.push({ id, name: p.name, cartelaNum: c.num, rodada: Math.max(...idx) + 1 });
+// ---------- Marcação e BINGO ----------
+function marcarPalavra(playerId, palavra, marcar) {
+  const p = state.players.get(playerId);
+  if (!p) return;
+  const c = state.cards.get(p.cardId);
+  const erro = (message) => {
+    send(p.ws, { type: 'poder:erro', message });
+    send(p.ws, playerSnapshot(playerId)); // desfaz qualquer marcação otimista no celular
+  };
+  if (state.status === 'lobby') return erro('Espere o mestre começar a partida.');
+  if (jaVenceu(playerId)) return erro('Seu BINGO está com o mestre para conferir.');
+  if (!c.palavras.includes(palavra)) return erro('Essa palavra não está na sua cartela.');
+  if (c.animais.some((a) => a.palavra === palavra)) return erro('Tem um bicho nessa palavra: espere ele ir embora.');
+
+  const tem = c.marcadas.includes(palavra);
+  if (marcar && !tem) c.marcadas.push(palavra);
+  if (!marcar && tem) c.marcadas = c.marcadas.filter((w) => w !== palavra);
+
+  verificarPoderes();
+  if (marcar && todasMarcadas(c)) pedirBingo(playerId);
+  broadcastTudo();
+}
+
+// O jogador marcou as 9: o BINGO aparece para todo mundo e a partida para
+function pedirBingo(playerId) {
+  const p = state.players.get(playerId);
+  const c = state.cards.get(p.cardId);
+  state.bingos.push({ id: playerId, name: p.name, cartelaNum: c.num, rodada: state.sorteadas.length });
+  state.status = 'ended';
+  if (state.bingos.length === 1) {
+    evento('🎉', `${p.name} gritou BINGO!`);
+  } else {
+    state.vencedorEscolhido = null;
+    evento('⚖️', `${p.name} também completou: EMPATE entre ${state.bingos.map((v) => v.name).join(', ')}!`);
   }
-  state.vencedores = lista.sort((a, b) => a.rodada - b.rodada || a.cartelaNum - b.cartelaNum);
+  broadcastHosts({ type: 'bingo', id: playerId, name: p.name });
+}
+
+// O mestre cancela um bingo falso: desmarca o que não saiu e o jogo segue
+function cancelarBingo(playerId) {
+  if (state.status !== 'ended' || !jaVenceu(playerId)) return;
+  state.bingos = state.bingos.filter((v) => v.id !== playerId);
+  if (state.vencedorEscolhido === playerId || state.bingos.length < 2) state.vencedorEscolhido = null;
+  const p = state.players.get(playerId);
+  let errs = [];
+  if (p) {
+    const c = state.cards.get(p.cardId);
+    errs = erradas(c);
+    c.marcadas = c.marcadas.filter((w) => sorteada(w));
+    send(p.ws, {
+      type: 'poder:aviso',
+      emoji: '❌',
+      texto: errs.length
+        ? `O mestre cancelou seu BINGO. Essas palavras ainda não saíram e foram desmarcadas: ${errs.join(', ')}.`
+        : 'O mestre cancelou seu BINGO.',
+    });
+  }
+  evento('❌', `O mestre cancelou o BINGO de ${p ? p.name : 'um jogador'}.`, true);
+  if (!state.bingos.length) state.status = state.sorteando ? 'drawing' : 'playing';
+  verificarPoderes();
+  broadcastTudo();
 }
 
 // ---------- Fluxo ----------
@@ -305,7 +393,6 @@ function iniciar() {
 function fotografar() {
   return clone({
     sorteadas: state.sorteadas,
-    vencedores: state.vencedores,
     cards: [...state.cards.values()],
     donos: [...state.players.entries()].map(([id, p]) => [id, p.cardId]),
   });
@@ -333,7 +420,8 @@ function concluirSorteio(palavra) {
   if (state.sorteando !== palavra) return;
   state.sorteadas.push(palavra);
   state.sorteando = null;
-  state.status = 'playing';
+  // se alguém pediu BINGO durante a animação, a partida continua parada
+  state.status = state.bingos.length ? 'ended' : 'playing';
 
   const donoDoCard = new Map([...state.players.values()].map((p) => [p.cardId, p]));
 
@@ -362,48 +450,26 @@ function concluirSorteio(palavra) {
     }
   }
 
-  const novosVencedores = verificarPoderesEVencedores();
-  if (novosVencedores.length) encerrarPartida(novosVencedores);
+  verificarPoderes();
 
-  broadcastPlayersState((id) => {
-    const c = cardDe(id);
-    return {
-      type: 'draw:result',
-      palavra,
-      ehAnimal: palavra === FAZ,
-      tenho: c.palavras.includes(palavra),
-      novosVencedores: novosVencedores.map((v) => v.name),
-    };
-  });
-  broadcastHosts({ type: 'draw:result', palavra, ehAnimal: palavra === FAZ, novosVencedores });
+  broadcastPlayersState(() => ({ type: 'draw:result', palavra, ehAnimal: palavra === FAZ }));
+  broadcastHosts({ type: 'draw:result', palavra, ehAnimal: palavra === FAZ });
   broadcastHostState();
 }
 
-// Alguém bateu: a partida acaba para todo mundo
-function encerrarPartida(vencedores) {
-  state.status = 'ended';
-  if (vencedores.length === 1) {
-    state.resultado = { tipo: 'vencedor', vencedor: vencedores[0] };
-    state.campeoes.push({ partida: state.partida, name: vencedores[0].name });
-  } else {
-    state.resultado = { tipo: 'empate', empatados: vencedores };
-    evento('⚖️', `Empate entre ${vencedores.map((v) => v.name).join(', ')}! O mestre vai desempatar.`);
-  }
-}
-
 function desempatar(id) {
-  const r = state.resultado;
-  if (state.status !== 'ended' || !r || r.tipo !== 'empate') return;
-  const v = r.empatados.find((x) => x.id === id);
+  if (state.status !== 'ended' || state.bingos.length < 2) return;
+  const v = state.bingos.find((x) => x.id === id);
   if (!v) return;
-  state.resultado = { tipo: 'vencedor', vencedor: v, desempate: true };
-  state.campeoes.push({ partida: state.partida, name: v.name });
+  state.vencedorEscolhido = id;
   evento('🏆', `${v.name} venceu o desempate!`);
-  broadcastHosts({ type: 'draw:result', palavra: null, novosVencedores: [v] });
   broadcastTudo();
 }
 
 function novaPartida() {
+  const r = resultadoHost();
+  if (!r || r.tipo !== 'vencedor' || !r.vencedor.confere) return; // bingo falso precisa ser cancelado antes
+  state.campeoes.push({ partida: state.partida, name: r.vencedor.name });
   state.partida += 1;
   reiniciar({ novasCartelas: true });
 }
@@ -412,14 +478,18 @@ function desfazerUltimo() {
   if (!['playing', 'ended'].includes(state.status) || state.sorteadas.length === 0 || state.historico.length === 0) return;
   if (state.status === 'ended') {
     // volta a partida para o meio do jogo
-    if (state.resultado && state.resultado.tipo === 'vencedor') state.campeoes = state.campeoes.filter((c) => c.partida !== state.partida);
-    state.resultado = null;
+    state.bingos = [];
+    state.vencedorEscolhido = null;
     state.status = 'playing';
   }
   const foto = state.historico.pop();
   state.sorteadas = foto.sorteadas;
-  state.vencedores = foto.vencedores.filter((v) => state.players.has(v.id));
-  for (const c of foto.cards) state.cards.set(c.id, c);
+  // as marcações são do jogador: ficam como estão (menos onde voltar a ter bicho)
+  const marcasAtuais = new Map([...state.cards.values()].map((c) => [c.id, c.marcadas]));
+  for (const c of foto.cards) {
+    c.marcadas = (marcasAtuais.get(c.id) || c.marcadas || []).filter((w) => !c.animais.some((a) => a.palavra === w));
+    state.cards.set(c.id, c);
+  }
   for (const [id, cardId] of foto.donos) {
     const p = state.players.get(id);
     if (p) p.cardId = cardId;
@@ -429,15 +499,11 @@ function desfazerUltimo() {
 }
 
 function reiniciar({ novasCartelas } = {}) {
-  if (state.status === 'ended' && !novasCartelas) {
-    // reiniciar a mesma partida apaga o vencedor dela
-    state.campeoes = state.campeoes.filter((c) => c.partida !== state.partida);
-  }
   state.status = 'lobby';
-  state.resultado = null;
+  state.bingos = [];
+  state.vencedorEscolhido = null;
   state.sorteadas = [];
   state.sorteando = null;
-  state.vencedores = [];
   state.eventos = [];
   state.historico = [];
   if (novasCartelas) state.cartelas = gerarCartelas(MAX_JOGADORES);
@@ -450,6 +516,7 @@ function reiniciar({ novasCartelas } = {}) {
     }
     c.poder = 'nenhum';
     c.animais = [];
+    c.marcadas = [];
     i++;
   }
   broadcastTudo();
@@ -472,10 +539,10 @@ function resetarJogadores() {
   state.campeoes = [];
   state.cartelas = gerarCartelas(MAX_JOGADORES);
   state.status = 'lobby';
-  state.resultado = null;
+  state.bingos = [];
+  state.vencedorEscolhido = null;
   state.sorteadas = [];
   state.sorteando = null;
-  state.vencedores = [];
   state.eventos = [];
   state.historico = [];
   for (const ws of sockets) send(ws, { type: 'kicked', pin: state.pin });
@@ -491,7 +558,6 @@ function restaurarJogo(sorteadas, partida) {
     .map(String)
     .filter((w) => w === FAZ || (PALAVRAS.includes(w) && !vistas.has(w) && vistas.add(w)));
   state.status = 'playing';
-  recalcularVencedores();
   broadcastTudo();
   console.log(`Jogo restaurado com ${state.sorteadas.length} palavras sorteadas.`);
 }
@@ -535,29 +601,28 @@ function usarPoder(playerId, acao, alvoId) {
       texto: `${eu.name} trocou de cartela com você!` + (poderPerdido ? ' O poder da sua diagonal ficou na cartela antiga e se perdeu.' : ''),
     });
   } else if (acao === 'animal') {
+    // uma palavra da cartela dele que já saiu (de preferência uma que ele já marcou)
     const opcoes = cardAlvo.palavras.filter((w) => valida(cardAlvo, w));
-    if (!opcoes.length) return erro(`${alvo.name} ainda não tem palavra marcada que possa virar animal. Escolha outro.`);
-    const palavra = sortear1(opcoes);
+    if (!opcoes.length) return erro(`Nenhuma palavra da cartela de ${alvo.name} saiu ainda. Escolha outro.`);
+    const marcadasDele = opcoes.filter((w) => cardAlvo.marcadas.includes(w));
+    const palavra = sortear1(marcadasDele.length ? marcadasDele : opcoes);
     const animal = sortear1(Object.keys(ANIMAIS));
     const bicho = ANIMAIS[animal];
     cardAlvo.animais.push({ palavra, animal, rodadas: RODADAS_ANIMAL });
+    cardAlvo.marcadas = cardAlvo.marcadas.filter((w) => w !== palavra); // bicho desmarca a palavra
     meuCard.poder = 'usado';
     evento(bicho.emoji, `${eu.name} transformou "${palavra}" de ${alvo.name} em ${bicho.artigo}!`, true);
     send(eu.ws, { type: 'poder:aviso', emoji: bicho.emoji, texto: `"${palavra}" de ${alvo.name} virou ${bicho.artigo}!` });
     send(alvo.ws, {
       type: 'poder:aviso',
       emoji: bicho.emoji,
-      texto: `${eu.name} transformou sua palavra "${palavra}" em ${bicho.artigo}! Ela volta a valer em ${RODADAS_ANIMAL} rodadas, ou antes se sair a palavra secreta.`,
+      texto: `${eu.name} transformou sua palavra "${palavra}" em ${bicho.artigo}! Quando o bicho for embora (${RODADAS_ANIMAL} rodadas, ou antes se sair a palavra secreta), marque ela de novo.`,
     });
   } else {
     return erro('Poder desconhecido.');
   }
 
-  const novosVencedores = verificarPoderesEVencedores();
-  if (novosVencedores.length) {
-    encerrarPartida(novosVencedores);
-    broadcastHosts({ type: 'draw:result', palavra: null, novosVencedores });
-  }
+  verificarPoderes();
   broadcastTudo();
 }
 
@@ -662,14 +727,22 @@ wss.on('connection', (ws) => {
               rodadas: Math.min(RODADAS_ANIMAL, Math.max(1, Number(a.rodadas) || 1)),
             }));
         }
+        if (Array.isArray(msg.marcadas)) {
+          card.marcadas = [...new Set(msg.marcadas.map(String))].filter(
+            (w) => palavras.includes(w) && !card.animais.some((a) => a.palavra === w)
+          );
+        }
         const id = msg.playerId.slice(0, 20);
         state.players.set(id, { name, cardId: card.id, ws });
         ws.role = 'player';
         ws.playerId = id;
-        if (state.sorteadas.length) recalcularVencedores();
         broadcastTudo();
         break;
       }
+
+      case 'player:marcar':
+        if (ws.playerId && typeof msg.palavra === 'string') marcarPalavra(ws.playerId, msg.palavra, msg.marcar !== false);
+        break;
 
       case 'player:poder':
         if (ws.playerId) usarPoder(ws.playerId, msg.acao, msg.alvoId);
@@ -687,7 +760,10 @@ wss.on('connection', (ws) => {
         break;
       case 'host:newgame':
         // só depois que existe um vencedor definido (empate precisa ser desempatado antes)
-        if (hostSockets.has(ws) && state.status === 'ended' && state.resultado?.tipo === 'vencedor') novaPartida();
+        if (hostSockets.has(ws) && state.status === 'ended') novaPartida();
+        break;
+      case 'host:cancelbingo':
+        if (hostSockets.has(ws)) cancelarBingo(msg.id);
         break;
       case 'host:tiebreak':
         if (hostSockets.has(ws)) desempatar(msg.id);

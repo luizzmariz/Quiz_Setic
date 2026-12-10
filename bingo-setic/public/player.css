@@ -246,3 +246,17 @@
 }
 .kicked-text { max-width: 320px; line-height: 1.45; }
 .kicked-btn { max-width: 340px; margin-top: 22px; }
+
+/* ---------- Marcação pelo jogador ---------- */
+.cell.tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cell.tap:active { transform: scale(0.97); }
+.cell.armed {
+  border-color: var(--amber); background: rgba(255, 176, 32, 0.12);
+  animation: armada 0.8s ease-in-out infinite alternate;
+}
+.cell.marked.armed { color: var(--text); }
+.cell .pergunta {
+  position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3;
+  font-size: 11px; color: var(--amber); text-transform: uppercase; letter-spacing: 0.04em;
+}
+@keyframes armada { from { box-shadow: 0 0 0 0 rgba(255, 176, 32, 0); } to { box-shadow: 0 0 0 5px rgba(255, 176, 32, 0.28); } }

@@ -12,6 +12,9 @@
   let st = null; // último estado recebido
   let resultadoMostrado = null; // chave do último resultado exibido
   let girando = false;
+  // marcação: 1º toque arma a palavra, 2º toque (em até 4s) confirma
+  let armada = null;
+  let armadaTimer = null;
 
   // estado da janela de poder
   const poderUI = { aberta: false, minimizada: false, acao: null, alvoId: null, enviando: false };
@@ -100,7 +103,6 @@
         pararRoleta();
         aplicarEstado(msg, msg.palavra);
         popPalavra();
-        if (msg.tenho && navigator.vibrate) navigator.vibrate(msg.bingo ? [200, 80, 200, 80, 400] : 120);
         break;
 
       case 'poder:aviso':
@@ -126,6 +128,11 @@
   function palavraValida(w) {
     return st.sorteadas.includes(w) && !st.animais.some((a) => a.palavra === w);
   }
+  const marcou = (w) => st.marcadas.includes(w);
+  // pode tocar nas palavras? (partida rolando, ou BINGO de outra pessoa na tela)
+  function podeMarcar() {
+    return st && st.status !== 'lobby' && !(st.resultado && st.resultado.pedi);
+  }
 
   function aplicarEstado(s, palavraNova) {
     const poderAntes = st ? st.poder : null;
@@ -134,7 +141,7 @@
     localStorage.setItem('bingoPlayerId', myPlayerId);
     localStorage.setItem(
       'bingoCartela',
-      JSON.stringify({ playerId: s.playerId, name: s.name, cartela: s.cartela, cartelaNum: s.cartelaNum, poder: s.poder, animais: s.animais })
+      JSON.stringify({ playerId: s.playerId, name: s.name, cartela: s.cartela, cartelaNum: s.cartelaNum, poder: s.poder, animais: s.animais, marcadas: s.marcadas })
     );
 
     el('card-num').textContent = 'CARTELA ' + String(s.cartelaNum).padStart(2, '0');
@@ -143,25 +150,23 @@
 
     renderGrid(palavraNova);
 
-    const qtd = s.cartela.filter(palavraValida).length;
+    const qtd = s.marcadas.length;
     el('card-count').textContent = qtd;
 
     // Painel da última palavra (não mexe enquanto a roleta está girando)
     if (!girando) {
       const box = el('last-draw');
       box.classList.toggle('faz', !!s.ultimaEhAnimal);
+      box.classList.remove('hit');
       if (s.ultima) {
-        const tenho = s.cartela.includes(s.ultima);
-        box.classList.toggle('hit', tenho);
         if (s.ultimaEhAnimal) {
           el('last-word').textContent = '🐾 ' + s.ultima;
           el('last-label').textContent = 'palavra secreta! os animais foram embora';
         } else {
           el('last-word').textContent = s.ultima;
-          el('last-label').textContent = tenho ? 'você tem essa! ✓' : `última palavra (${s.sorteadas.length}ª)`;
+          el('last-label').textContent = `última palavra (${s.sorteadas.length}ª rodada)`;
         }
       } else {
-        box.classList.remove('hit');
         el('last-word').textContent = '···';
         el('last-label').textContent =
           s.status === 'lobby'
@@ -174,20 +179,24 @@
     const status = el('status-line');
     status.classList.remove('win', 'warn');
     if (s.resultado) {
-      status.textContent =
-        s.resultado.tipo === 'empate'
-          ? 'Empate! O mestre vai desempatar.'
-          : s.resultado.euVenci
-            ? 'Você bateu o BINGO! Fim da partida.'
-            : `${s.resultado.nomes[0]} bateu o bingo. Fim da partida, aguarde a próxima.`;
+      status.textContent = s.resultado.pedi
+        ? 'Seu BINGO está com o mestre para conferir.'
+        : s.resultado.tipo === 'empate'
+          ? `EMPATE entre ${juntarNomes(s.resultado.nomes)}. O mestre vai conferir.`
+          : `${s.resultado.nomes[0]} gritou BINGO. O mestre vai conferir.`;
       status.classList.add('win');
     } else if (s.animais.length) {
       const r = Math.min(...s.animais.map((a) => a.rodadas));
-      status.textContent = `${s.animais.map((a) => a.emoji).join('')} Tem bicho na sua cartela! Não dá pra bater até ele ir embora (${r === 1 ? 'na próxima rodada' : `em ${r} rodadas`}) ou sair a palavra secreta.`;
+      status.textContent = `${s.animais.map((a) => a.emoji).join('')} Tem bicho na sua cartela! Não dá pra marcar essa palavra até ele ir embora (${r === 1 ? 'na próxima rodada' : `em ${r} rodadas`}) ou sair a palavra secreta.`;
       status.classList.add('warn');
     } else if (s.status !== 'lobby') {
       const falta = s.cartela.length - qtd;
-      status.textContent = falta === 1 ? 'Falta só 1 palavra!' : `Faltam ${falta} palavras`;
+      status.textContent =
+        qtd === 0
+          ? 'Saiu uma palavra sua? Toque nela e confirme para marcar.'
+          : falta === 1
+            ? 'Falta só 1 palavra! Marcou as 9, é BINGO.'
+            : `Faltam ${falta} palavras`;
     } else {
       status.textContent = s.partida > 1 ? `Partida ${s.partida}: sua cartela nova está pronta. Boa sorte!` : 'Sua cartela está pronta. Boa sorte!';
     }
@@ -212,7 +221,10 @@
   function renderGrid(palavraNova) {
     const grid = el('bingo-grid');
     grid.innerHTML = '';
-    const diag = DIAGONAIS.find((d) => d.every((i) => palavraValida(st.cartela[i])));
+    // diagonal que valeu poder: marcada pelo jogador e conferida
+    const diag = DIAGONAIS.find((d) => d.every((i) => marcou(st.cartela[i]) && palavraValida(st.cartela[i])));
+    const tocavel = podeMarcar();
+    if (armada && (!tocavel || !st.cartela.includes(armada) || st.animais.some((a) => a.palavra === armada))) armada = null;
     st.cartela.forEach((p, i) => {
       const cell = document.createElement('div');
       cell.className = 'cell';
@@ -229,7 +241,7 @@
         txt.className = 'txt';
         txt.textContent = p;
         cell.appendChild(txt);
-        if (palavraValida(p)) {
+        if (marcou(p)) {
           if (p === palavraNova) {
             cell.classList.add('just-marked');
             requestAnimationFrame(() => requestAnimationFrame(() => cell.classList.add('marked')));
@@ -237,10 +249,53 @@
             cell.classList.add('marked');
           }
         }
+        if (tocavel) {
+          cell.classList.add('tap');
+          cell.setAttribute('role', 'button');
+          cell.tabIndex = 0;
+          cell.setAttribute('aria-label', marcou(p) ? `Desmarcar ${p}` : `Marcar ${p}`);
+          if (armada === p) {
+            cell.classList.add('armed');
+            const pergunta = document.createElement('span');
+            pergunta.className = 'pergunta mono';
+            pergunta.textContent = marcou(p) ? 'desmarcar?' : 'marcar?';
+            cell.appendChild(pergunta);
+          }
+          cell.addEventListener('click', () => tocarPalavra(p));
+          cell.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              tocarPalavra(p);
+            }
+          });
+        }
       }
       if (diag && diag.includes(i)) cell.classList.add('diag');
       grid.appendChild(cell);
     });
+  }
+
+  function tocarPalavra(p) {
+    if (!podeMarcar()) return;
+    clearTimeout(armadaTimer);
+    if (armada === p) {
+      // 2º toque: confirma
+      armada = null;
+      const marcar = !marcou(p);
+      // mostra na hora; o servidor manda o estado oficial logo em seguida
+      st.marcadas = marcar ? [...st.marcadas, p] : st.marcadas.filter((w) => w !== p);
+      renderGrid(marcar ? p : null);
+      el('card-count').textContent = st.marcadas.length;
+      sendMsg({ type: 'player:marcar', palavra: p, marcar });
+      if (navigator.vibrate) navigator.vibrate(40);
+      return;
+    }
+    armada = p;
+    armadaTimer = setTimeout(() => {
+      armada = null;
+      if (st) renderGrid(null);
+    }, 4000);
+    renderGrid(null);
   }
 
   // ---------- Fim de partida ----------
@@ -256,21 +311,25 @@
       resultadoMostrado = null;
       return;
     }
-    const chave = `${s.partida}|${r.tipo}|${r.nomes.join(',')}`;
+    const chave = `${s.partida}|${r.tipo}|${r.nomes.join(',')}|${r.desempate ? 'd' : ''}`;
     if (chave === resultadoMostrado) return;
     resultadoMostrado = chave;
 
     const outros = r.nomes.filter((n) => n !== s.name);
     if (r.tipo === 'empate') {
       el('fim-titulo').textContent = 'EMPATE!';
-      el('fim-texto').textContent = r.euVenci
-        ? `Você e ${juntarNomes(outros)} bateram juntos!`
-        : `${juntarNomes(r.nomes)} bateram juntos!`;
-      el('fim-sub').textContent = 'O mestre vai desempatar. Olha pro telão!';
+      el('fim-texto').textContent = r.pedi
+        ? `Você e ${juntarNomes(outros)} completaram a cartela!`
+        : `${juntarNomes(r.nomes)} completaram a cartela!`;
+      el('fim-sub').textContent = 'O mestre vai conferir as cartelas e desempatar. Olha pro telão!';
+    } else if (r.desempate) {
+      el('fim-titulo').textContent = 'BINGO!';
+      el('fim-texto').textContent = r.euVenci ? 'Você venceu o desempate!' : `${r.nomes[0]} venceu o desempate!`;
+      el('fim-sub').textContent = 'Fim da partida. Aguarde o mestre começar a próxima.';
     } else {
       el('fim-titulo').textContent = 'BINGO!';
-      el('fim-texto').textContent = r.euVenci ? 'Você bateu o bingo!' : `${r.nomes[0]} bateu o bingo!`;
-      el('fim-sub').textContent = 'Fim da partida. Aguarde o mestre começar a próxima.';
+      el('fim-texto').textContent = r.euVenci ? 'Você gritou BINGO!' : `${r.nomes[0]} gritou BINGO!`;
+      el('fim-sub').textContent = r.euVenci ? 'O mestre está conferindo sua cartela.' : 'O mestre vai conferir a cartela.';
     }
     overlay.classList.toggle('vitoria', r.euVenci);
     // espera um instante para a pessoa ver a última palavra sendo riscada
@@ -278,7 +337,7 @@
       if (resultadoMostrado !== chave) return;
       overlay.classList.add('show');
       if (navigator.vibrate) navigator.vibrate(r.euVenci ? [200, 80, 200, 80, 400] : [150, 80, 150]);
-    }, 900);
+    }, r.pedi ? 400 : 0);
   }
 
   // ---------- Poder ----------

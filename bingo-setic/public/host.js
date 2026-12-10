@@ -10,7 +10,9 @@
     recover: el('btn-recover'),
     newgame: el('btn-newgame'),
     kickall: el('btn-kickall'),
+    showbingo: el('btn-showbingo'),
   };
+  let pedidosVistos = ''; // ids dos pedidos de BINGO já anunciados (para tocar a fanfarra só nos novos)
   let resultadoMostrado = null;
   let palavraArmada = null; // palavra clicada uma vez no quadro, esperando o 2º clique
   let armadaTimer = null;
@@ -99,7 +101,13 @@
     renderGame();
     showScreen('game');
     if (st.status === 'ended') {
-      setButtons(st.resultado && st.resultado.tipo === 'vencedor' ? ['newgame', 'undo', 'kickall'] : ['undo', 'kickall']);
+      setButtons([
+        'showbingo',
+        // nova partida só com um vencedor definido e com a cartela conferida
+        ...(st.resultado && st.resultado.tipo === 'vencedor' && st.resultado.vencedor.confere ? ['newgame'] : []),
+        'undo',
+        'kickall',
+      ]);
       renderResultado();
       return;
     }
@@ -209,12 +217,20 @@
         <span class="rank-score">${venceu ? 'BINGO' : p.marcadas + '/' + total}</span>`;
       row.querySelector('.rank-name').textContent = p.name;
       row.querySelector('.rank-tags').textContent = (p.poder === 'pendente' && !p.venceu ? '⭐' : '') + (p.animais || []).join('');
+      if (p.erradas) {
+        // marcou palavra que ainda não saiu: o telão mostra, mas não conta
+        const aviso = document.createElement('span');
+        aviso.className = 'rank-erradas mono';
+        aviso.textContent = `⚠ ${p.erradas} errada${p.erradas > 1 ? 's' : ''}`;
+        aviso.title = 'Palavras marcadas pelo jogador que ainda não saíram';
+        row.querySelector('.rank-tags').after(aviso);
+      }
       rank.appendChild(row);
     });
     if (!st.players.length) rank.innerHTML = '<div class="muted">Ninguém entrou ainda.</div>';
 
-    el('winners').textContent = st.vencedores.length
-      ? 'Bateram: ' + st.vencedores.map((v) => `${v.name} (${v.rodada}ª)`).join(' · ')
+    el('winners').textContent = st.resultado
+      ? 'BINGO: ' + st.resultado.pedidos.map((v) => `${v.name} (${v.confere ? 'confere' : 'não confere'})`).join(' · ')
       : '';
   }
 
@@ -401,51 +417,78 @@
     faixaTimer = setTimeout(() => f.classList.remove('show'), 5000);
   }
 
-  // ---------- Fim de partida ----------
+  // ---------- Fim de partida (pedidos de BINGO) ----------
+  // O jogador decide quando é BINGO; aqui o mestre confere cada cartela,
+  // cancela bingo falso e, em empate, escolhe quem venceu o desempate.
   function renderResultado() {
     const r = st.resultado;
     if (!r) return fecharResultado();
-    const empate = r.tipo === 'empate';
-    const chave = `${st.partida}|${r.tipo}|${empate ? r.empatados.map((v) => v.id).join(',') : r.vencedor.id}`;
-    if (chave === resultadoMostrado) return;
-    resultadoMostrado = chave;
-
     const overlay = el('bingo-overlay');
+    const empate = r.tipo === 'empate';
+    // só redesenha quando os pedidos mudam (não perde o "clique de novo" do botão)
+    const conteudo = JSON.stringify([r.tipo, r.desempate && r.vencedor.id, r.pedidos.map((v) => [v.id, v.erradas])]);
+    if (conteudo === renderResultado.ultimo && overlay.dataset.partida === String(st.partida)) return;
+    renderResultado.ultimo = conteudo;
+    overlay.dataset.partida = String(st.partida);
     overlay.classList.toggle('empate', empate);
     el('bingo-burst').textContent = empate ? 'EMPATE!' : 'BINGO!';
-    el('bingo-names').textContent = empate ? r.empatados.map((v) => v.name).join('  ×  ') : r.vencedor.name;
-    el('bingo-hint').textContent = empate ? '' : 'clique para fechar';
-    const box = el('tie-buttons');
+    el('bingo-sub').textContent = empate
+      ? 'confira as cartelas e escolha quem venceu o desempate'
+      : r.desempate
+        ? `${r.vencedor.name} venceu o desempate`
+        : 'confira a cartela antes de seguir';
+
+    const box = el('pedidos');
     box.innerHTML = '';
-    if (empate) {
-      r.empatados.forEach((v) => {
-        const b = document.createElement('button');
-        b.className = 'btn btn-primary show';
-        b.textContent = v.name;
-        b.addEventListener('click', (e) => {
-          e.stopPropagation();
-          sendMsg({ type: 'host:tiebreak', id: v.id });
-        });
-        box.appendChild(b);
-      });
-    }
-    el('tie-box').style.display = empate ? '' : 'none';
-    // espera a roleta parar antes de anunciar
-    setTimeout(() => {
-      if (resultadoMostrado !== chave) return;
+    r.pedidos.forEach((v) => {
+      const row = document.createElement('div');
+      row.className = 'pedido ' + (v.confere ? 'ok' : 'falso');
+      row.innerHTML = `
+        <div class="pedido-info">
+          <div class="pedido-nome"></div>
+          <div class="pedido-status mono"></div>
+        </div>
+        <div class="pedido-acoes"></div>`;
+      row.querySelector('.pedido-nome').textContent =
+        (r.desempate && r.vencedor.id === v.id ? '🏆 ' : '') + v.name + ` · cartela ${String(v.cartelaNum).padStart(2, '0')}`;
+      row.querySelector('.pedido-status').textContent = v.confere
+        ? '✓ confere: as 9 palavras marcadas já saíram'
+        : `✗ marcou ${v.erradas.length === 1 ? 'palavra que não saiu' : 'palavras que não saíram'}: ${v.erradas.join(', ')}`;
+      const acoes = row.querySelector('.pedido-acoes');
+      if (empate) {
+        const ganhou = document.createElement('button');
+        ganhou.type = 'button';
+        ganhou.className = 'btn btn-primary show';
+        ganhou.textContent = 'Venceu o desempate';
+        ganhou.addEventListener('click', () => sendMsg({ type: 'host:tiebreak', id: v.id }));
+        acoes.appendChild(ganhou);
+      }
+      const cancelar = document.createElement('button');
+      cancelar.type = 'button';
+      cancelar.className = 'btn btn-danger show';
+      cancelar.textContent = 'Cancelar bingo';
+      comConfirmacao(cancelar, () => sendMsg({ type: 'host:cancelbingo', id: v.id }));
+      acoes.appendChild(cancelar);
+      box.appendChild(row);
+    });
+
+    // anuncia (abre + fanfarra) só quando chega um pedido novo
+    const ids = r.pedidos.map((v) => v.id).join(',');
+    if (ids !== pedidosVistos) {
+      const novo = r.pedidos.length > (pedidosVistos ? pedidosVistos.split(',').length : 0);
+      pedidosVistos = ids;
       overlay.classList.add('show');
-      fanfarra();
-    }, sorteando ? 0 : 900);
+      if (novo) fanfarra();
+    }
   }
 
   function fecharResultado() {
-    resultadoMostrado = null;
+    pedidosVistos = '';
+    renderResultado.ultimo = null;
     el('bingo-overlay').classList.remove('show');
   }
 
-  el('bingo-overlay').addEventListener('click', () => {
-    if (!el('bingo-overlay').classList.contains('empate')) el('bingo-overlay').classList.remove('show');
-  });
+  el('bingo-fechar').addEventListener('click', () => el('bingo-overlay').classList.remove('show'));
 
   // ---------- Botões ----------
   function comConfirmacao(btn, acao) {
@@ -491,6 +534,7 @@
     const salvo = lerJogoSalvo();
     if (salvo) sendMsg({ type: 'host:restore', sorteadas: salvo.sorteadas, partida: salvo.partida });
   });
+  buttons.showbingo.addEventListener('click', () => el('bingo-overlay').classList.add('show'));
   buttons.newgame.addEventListener('click', () => {
     limparJogoSalvo();
     sendMsg({ type: 'host:newgame' });
@@ -498,7 +542,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' && e.code !== 'Enter') return;
-    if (el('bingo-overlay').classList.contains('show') && !el('bingo-overlay').classList.contains('empate')) {
+    if (el('bingo-overlay').classList.contains('show')) {
       el('bingo-overlay').classList.remove('show');
       e.preventDefault();
       return;

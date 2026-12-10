@@ -78,16 +78,14 @@
   <!-- OVERLAY DE BINGO -->
   <div class="bingo-overlay" id="bingo-overlay">
     <div class="bingo-burst mono" id="bingo-burst">BINGO!</div>
-    <div class="bingo-names" id="bingo-names"></div>
-    <div class="tie-box" id="tie-box">
-      <div class="muted mono">quem venceu o desempate?</div>
-      <div class="tie-buttons" id="tie-buttons"></div>
-    </div>
-    <div class="muted mono" id="bingo-hint">clique para fechar</div>
+    <div class="bingo-sub mono" id="bingo-sub"></div>
+    <div class="pedidos" id="pedidos"></div>
+    <button type="button" class="btn btn-ghost show" id="bingo-fechar">Fechar</button>
   </div>
 
   <!-- CONTROLES -->
   <div class="controls">
+    <button id="btn-showbingo" class="btn btn-secondary">Ver BINGO</button>
     <button id="btn-newgame" class="btn btn-primary">Nova partida</button>
     <button id="btn-recover" class="btn btn-primary">Recuperar jogo</button>
     <button id="btn-start" class="btn btn-primary">Iniciar bingo</button>

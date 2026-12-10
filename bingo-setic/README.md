@@ -7,9 +7,10 @@ cada pessoa acompanha a própria cartela pelo celular.
 - 27 palavras no total, cartelas de 9 palavras
 - Até 50 pessoas, cada uma com uma combinação de palavras **diferente**
   (as palavras são distribuídas de forma equilibrada: cada uma aparece em 16 ou 17 cartelas)
-- O mestre roda uma roleta animada no telão; quando ela para, a palavra
-  aparece e é **riscada automaticamente** na cartela de quem tem
-- Quem completa as 9 palavras recebe "BINGO!" no celular e o telão anuncia o nome
+- O mestre roda uma roleta animada no telão (ou escolhe a palavra no quadro)
+- Cada jogador **marca as próprias palavras** no celular (toque + confirmação)
+- Quem marca as 9 dispara o BINGO para todo mundo; o telão mostra se a cartela
+  confere e o mestre pode cancelar um bingo falso
 
 ## 1. Rodar
 
@@ -85,28 +86,39 @@ Tudo fica em `palavras.json`:
 1. Abra o telão. As pessoas entram pelo link/QR code, digitam o nome e já
    recebem a cartela (aparece "CARTELA 01", "CARTELA 02"...).
 2. Clique **Iniciar bingo**.
-3. Clique **Sortear palavra** (ou aperte **espaço**). A roleta gira, para na
-   palavra, e ela é riscada nos celulares de quem tem.
+3. Clique **Sortear palavra** (ou aperte **espaço**). A roleta gira e para na
+   palavra, no telão e nos celulares.
    Se preferir escolher a palavra, clique nela no quadro de palavras (ela fica
-   amarela com "▶ palavra?") e clique de novo em até 4 segundos. A roleta gira
-   e para nela, igual ao sorteio normal. Quando houver animal em alguma
-   cartela, o quadradinho "🐾 ???" da palavra secreta também pode ser escolhido.
-4. O painel da direita mostra as 27 palavras (sorteadas em verde, a última em
-   amarelo) e quem está mais perto de completar.
-5. Quando alguém completa a cartela, **a partida acaba para todo mundo**: o
-   telão mostra **BINGO!** com o nome e todos os celulares avisam quem bateu.
-   - **Empate** (duas ou mais pessoas na mesma palavra): o telão mostra os
-     empatados e o mestre clica em quem venceu o desempate (no par ou ímpar,
-     por exemplo). Só depois disso dá pra seguir.
-6. Clique **Nova partida**: todo mundo volta para a espera com uma cartela
-   nova (mantendo o nome) e o mestre aperta **Iniciar bingo** de novo. Quem já
-   ganhou continua jogando e pode ganhar outra vez. No lobby, o telão mostra o
-   número da partida e quem bateu nas anteriores.
+   amarela com "▶ palavra?") e clique de novo em até 4 segundos. Quando houver
+   animal em alguma cartela, o quadradinho "🐾 ???" da palavra secreta também
+   pode ser escolhido.
+4. **Cada jogador marca as próprias palavras**: toca na palavra (aparece
+   "marcar?") e toca de novo em até 4 segundos para confirmar. Do mesmo jeito
+   dá pra desmarcar. Nada é marcado sozinho.
+5. O painel da direita mostra as 27 palavras e "quem está mais perto": a barra
+   e o número contam só as palavras **marcadas que já saíram**. Se alguém
+   marcou palavra que ainda não saiu, aparece "⚠ N errada(s)".
+6. Quando um jogador marca as 9 palavras, **o BINGO aparece para todo mundo**
+   e a partida para. No telão o mestre vê se a cartela confere ("✓ confere")
+   ou quais palavras marcadas ainda não saíram ("✗ ...").
+   - **Bingo falso**: clique **Cancelar bingo** (duas vezes, para confirmar).
+     As palavras erradas são desmarcadas na cartela da pessoa, ela recebe um
+     aviso e o jogo continua normal.
+   - **Empate**: enquanto o BINGO está na tela, quem ainda não pediu pode tocar
+     em **Ver minha cartela** e terminar de marcar. Se completar, vira
+     **EMPATE** para todo mundo. O mestre confere, cancela quem não conferir e
+     clica **Venceu o desempate** em quem ganhou (no par ou ímpar, por exemplo).
+   - O botão **Fechar** esconde o aviso no telão e **Ver BINGO** mostra de novo.
+7. Clique **Nova partida** (só aparece com um vencedor com cartela conferida):
+   todo mundo volta para a espera com uma cartela nova, mantendo o nome. Quem
+   já ganhou continua jogando e pode ganhar outra vez. No lobby, o telão mostra
+   o número da partida e quem bateu nas anteriores.
 
 Outros botões (os que apagam alguma coisa pedem um segundo clique para confirmar):
 
 - **Desfazer última**: tira a última palavra sorteada (caso tenha sorteado sem
-  querer). Funciona também depois do BINGO, e aí a partida volta a valer.
+  querer). Funciona também com o BINGO na tela: a partida volta a valer e as
+  marcações dos jogadores continuam como estavam.
 - **Reiniciar bingo**: zera o sorteio e volta ao lobby, mantendo as cartelas de cada pessoa.
 - **Gerar novas cartelas** (no lobby): sorteia combinações novas para todo mundo.
 - **Resetar jogadores**: tira todo mundo da sala e volta para a partida 1, com
@@ -119,15 +131,17 @@ Outros botões (os que apagam alguma coisa pedem um segundo clique para confirma
 ## 3.1 Poderes da diagonal
 
 - Quem marca uma **diagonal** da cartela (as 3 palavras de canto a canto) ganha
-  um poder. Só vale a primeira diagonal de cada cartela.
+  um poder. As 3 precisam ter saído de verdade. Só vale a primeira diagonal de
+  cada cartela.
 - No celular aparece a escolha:
   - **Trocar de cartela**: a pessoa escolhe outro jogador e os dois trocam de
     cartela do jeito que estiverem. Se a cartela recebida já tinha diagonal
     marcada, o poder dela se perde. Se não tinha, quem recebeu pode ganhar o
     poder quando a diagonal for marcada.
-  - **Transformar em animal**: uma palavra já marcada da cartela do outro
-    jogador vira galinha, porco ou vaca (sorteado). Ela deixa de valer por
-    2 rodadas, e com bicho na cartela não dá pra bater o bingo.
+  - **Transformar em animal**: uma palavra que já saiu da cartela do outro
+    jogador (de preferência uma que ele marcou) vira galinha, porco ou vaca
+    (sorteado). A palavra é desmarcada e não pode ser marcada por 2 rodadas;
+    quando o bicho vai embora, a pessoa marca de novo.
 - **Palavra secreta (Fazendinha)**: só entra na roleta quando existe algum
   animal em alguma cartela. Quando sai, todos os animais vão embora. Ela pode
   sair de novo se aparecerem novos animais.
@@ -145,8 +159,10 @@ No `palavras.json`, `palavraAnimal` é o nome da palavra secreta e
 
 ## 4. Bom saber
 
-- Se a pessoa atualizar a página ou cair o Wi-Fi, ela volta pra mesma cartela.
+- Se a pessoa atualizar a página ou cair o Wi-Fi, ela volta pra mesma cartela,
+  com as marcações que tinha feito.
 - A 51ª pessoa vê "sala cheia".
-- Se o servidor reiniciar, os celulares recuperam a própria cartela e o telão
-  oferece **Recuperar jogo**. Para começar do zero de verdade, use
+- Se o servidor reiniciar, os celulares recuperam a própria cartela (com as
+  marcações) e o telão oferece **Recuperar jogo**. Um BINGO que estava na tela
+  nessa hora se perde: quem pediu desmarca e marca a última palavra de novo. Para começar do zero de verdade, use
   **Reiniciar bingo** ou **Gerar novas cartelas**.

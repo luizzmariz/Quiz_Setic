@@ -81,7 +81,10 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // player: { name, cardId, ws }
 const state = {
   pin: gerarPin(),
-  status: 'lobby', // lobby | playing | drawing
+  status: 'lobby', // lobby | playing | drawing | ended
+  partida: 1,
+  resultado: null, // { tipo: 'vencedor', vencedor } | { tipo: 'empate', empatados: [] }
+  campeoes: [], // [{ partida, name }] vencedores das partidas anteriores
   cartelas: gerarCartelas(MAX_JOGADORES),
   cards: new Map(),
   sorteadas: [], // em ordem; a palavra animal pode aparecer mais de uma vez
@@ -178,6 +181,9 @@ function hostSnapshot() {
     titulo: config.titulo,
     subtitulo: config.subtitulo,
     status: state.status,
+    partida: state.partida,
+    resultado: state.resultado,
+    campeoes: state.campeoes,
     palavras: PALAVRAS,
     palavraAnimal: FAZ,
     sorteadas: state.sorteadas,
@@ -221,15 +227,24 @@ function playerSnapshot(id) {
     status: state.status,
     cartela: c.palavras,
     cartelaNum: c.num,
-    poder,
+    poder: state.status === 'ended' ? 'usado' : poder,
+    partida: state.partida,
+    resultado: resultadoPara(id),
     animais: c.animais.map((a) => ({ ...a, emoji: ANIMAIS[a.animal].emoji })),
     sorteadas: state.sorteadas,
     ultima,
     ultimaEhAnimal: ultima === FAZ,
     bingo: venceu,
     vencedores: state.vencedores.map((v) => v.name),
-    alvos: poder === 'pendente' && state.status !== 'lobby' ? alvosPara(id) : [],
+    alvos: poder === 'pendente' && (state.status === 'playing' || state.status === 'drawing') ? alvosPara(id) : [],
   };
+}
+
+function resultadoPara(id) {
+  const r = state.resultado;
+  if (!r) return null;
+  if (r.tipo === 'vencedor') return { tipo: 'vencedor', nomes: [r.vencedor.name], euVenci: r.vencedor.id === id };
+  return { tipo: 'empate', nomes: r.empatados.map((v) => v.name), euVenci: r.empatados.some((v) => v.id === id) };
 }
 
 function broadcastHostState() {
@@ -344,6 +359,7 @@ function concluirSorteio(palavra) {
   }
 
   const novosVencedores = verificarPoderesEVencedores();
+  if (novosVencedores.length) encerrarPartida(novosVencedores);
 
   broadcastPlayersState((id) => {
     const c = cardDe(id);
@@ -359,8 +375,43 @@ function concluirSorteio(palavra) {
   broadcastHostState();
 }
 
+// Alguém bateu: a partida acaba para todo mundo
+function encerrarPartida(vencedores) {
+  state.status = 'ended';
+  if (vencedores.length === 1) {
+    state.resultado = { tipo: 'vencedor', vencedor: vencedores[0] };
+    state.campeoes.push({ partida: state.partida, name: vencedores[0].name });
+  } else {
+    state.resultado = { tipo: 'empate', empatados: vencedores };
+    evento('⚖️', `Empate entre ${vencedores.map((v) => v.name).join(', ')}! O mestre vai desempatar.`);
+  }
+}
+
+function desempatar(id) {
+  const r = state.resultado;
+  if (state.status !== 'ended' || !r || r.tipo !== 'empate') return;
+  const v = r.empatados.find((x) => x.id === id);
+  if (!v) return;
+  state.resultado = { tipo: 'vencedor', vencedor: v, desempate: true };
+  state.campeoes.push({ partida: state.partida, name: v.name });
+  evento('🏆', `${v.name} venceu o desempate!`);
+  broadcastHosts({ type: 'draw:result', palavra: null, novosVencedores: [v] });
+  broadcastTudo();
+}
+
+function novaPartida() {
+  state.partida += 1;
+  reiniciar({ novasCartelas: true });
+}
+
 function desfazerUltimo() {
-  if (state.status !== 'playing' || state.sorteadas.length === 0 || state.historico.length === 0) return;
+  if (!['playing', 'ended'].includes(state.status) || state.sorteadas.length === 0 || state.historico.length === 0) return;
+  if (state.status === 'ended') {
+    // volta a partida para o meio do jogo
+    if (state.resultado && state.resultado.tipo === 'vencedor') state.campeoes = state.campeoes.filter((c) => c.partida !== state.partida);
+    state.resultado = null;
+    state.status = 'playing';
+  }
   const foto = state.historico.pop();
   state.sorteadas = foto.sorteadas;
   state.vencedores = foto.vencedores.filter((v) => state.players.has(v.id));
@@ -374,7 +425,12 @@ function desfazerUltimo() {
 }
 
 function reiniciar({ novasCartelas } = {}) {
+  if (state.status === 'ended' && !novasCartelas) {
+    // reiniciar a mesma partida apaga o vencedor dela
+    state.campeoes = state.campeoes.filter((c) => c.partida !== state.partida);
+  }
   state.status = 'lobby';
+  state.resultado = null;
   state.sorteadas = [];
   state.sorteando = null;
   state.vencedores = [];
@@ -395,8 +451,9 @@ function reiniciar({ novasCartelas } = {}) {
   broadcastTudo();
 }
 
-function restaurarJogo(sorteadas) {
+function restaurarJogo(sorteadas, partida) {
   if (state.status !== 'lobby' || state.sorteadas.length) return;
+  if (Number.isInteger(partida) && partida > 0) state.partida = partida;
   const vistas = new Set();
   state.sorteadas = sorteadas
     .map(String)
@@ -414,6 +471,7 @@ function usarPoder(playerId, acao, alvoId) {
   const erro = (message) => send(eu.ws, { type: 'poder:erro', message });
 
   if (state.status === 'lobby') return erro('O jogo ainda não começou.');
+  if (state.status === 'ended') return erro('A partida já acabou.');
   const meuCard = state.cards.get(eu.cardId);
   if (meuCard.poder !== 'pendente' || jaVenceu(playerId)) {
     erro('Seu poder não está mais disponível.');
@@ -464,7 +522,10 @@ function usarPoder(playerId, acao, alvoId) {
   }
 
   const novosVencedores = verificarPoderesEVencedores();
-  if (novosVencedores.length) broadcastHosts({ type: 'draw:result', palavra: null, novosVencedores });
+  if (novosVencedores.length) {
+    encerrarPartida(novosVencedores);
+    broadcastHosts({ type: 'draw:result', palavra: null, novosVencedores });
+  }
   broadcastTudo();
 }
 
@@ -585,7 +646,14 @@ wss.on('connection', (ws) => {
         break;
 
       case 'host:restore':
-        if (hostSockets.has(ws) && Array.isArray(msg.sorteadas)) restaurarJogo(msg.sorteadas);
+        if (hostSockets.has(ws) && Array.isArray(msg.sorteadas)) restaurarJogo(msg.sorteadas, msg.partida);
+        break;
+      case 'host:newgame':
+        // só depois que existe um vencedor definido (empate precisa ser desempatado antes)
+        if (hostSockets.has(ws) && state.status === 'ended' && state.resultado?.tipo === 'vencedor') novaPartida();
+        break;
+      case 'host:tiebreak':
+        if (hostSockets.has(ws)) desempatar(msg.id);
         break;
       case 'host:start':
         if (hostSockets.has(ws)) iniciar();

@@ -89,12 +89,20 @@ Tudo fica em `palavras.json`:
    palavra, e ela é riscada nos celulares de quem tem.
 4. O painel da direita mostra as 27 palavras (sorteadas em verde, a última em
    amarelo) e quem está mais perto de completar.
-5. Quando alguém completa a cartela, o telão mostra **BINGO!** com o nome.
-   Clique na tela (ou espaço) pra fechar e seguir sorteando, se quiser 2º e 3º lugar.
+5. Quando alguém completa a cartela, **a partida acaba para todo mundo**: o
+   telão mostra **BINGO!** com o nome e todos os celulares avisam quem bateu.
+   - **Empate** (duas ou mais pessoas na mesma palavra): o telão mostra os
+     empatados e o mestre clica em quem venceu o desempate (no par ou ímpar,
+     por exemplo). Só depois disso dá pra seguir.
+6. Clique **Nova partida**: todo mundo volta para a espera com uma cartela
+   nova (mantendo o nome) e o mestre aperta **Iniciar bingo** de novo. Quem já
+   ganhou continua jogando e pode ganhar outra vez. No lobby, o telão mostra o
+   número da partida e quem bateu nas anteriores.
 
 Outros botões (os três abaixo pedem um segundo clique para confirmar):
 
-- **Desfazer última**: tira a última palavra sorteada (caso tenha sorteado sem querer).
+- **Desfazer última**: tira a última palavra sorteada (caso tenha sorteado sem
+  querer). Funciona também depois do BINGO, e aí a partida volta a valer.
 - **Reiniciar bingo**: zera o sorteio e volta ao lobby, mantendo as cartelas de cada pessoa.
 - **Gerar novas cartelas** (no lobby): sorteia combinações novas para todo mundo.
 

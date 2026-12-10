@@ -17,6 +17,7 @@
       <div class="eyebrow chip-badge">SETIC // BINGO</div>
       <h1 class="title mono"><span id="lobby-title">Bingo Setic</span> <span class="cursor"></span></h1>
       <h2 class="subtitle" id="lobby-subtitle">Dinâmica de premiação</h2>
+      <div class="lobby-partida mono" id="lobby-partida"></div>
 
       <div class="lobby-grid">
         <div class="pin-card">
@@ -76,13 +77,18 @@
 
   <!-- OVERLAY DE BINGO -->
   <div class="bingo-overlay" id="bingo-overlay">
-    <div class="bingo-burst mono">BINGO!</div>
+    <div class="bingo-burst mono" id="bingo-burst">BINGO!</div>
     <div class="bingo-names" id="bingo-names"></div>
-    <div class="muted mono">clique para continuar</div>
+    <div class="tie-box" id="tie-box">
+      <div class="muted mono">quem venceu o desempate?</div>
+      <div class="tie-buttons" id="tie-buttons"></div>
+    </div>
+    <div class="muted mono" id="bingo-hint">clique para fechar</div>
   </div>
 
   <!-- CONTROLES -->
   <div class="controls">
+    <button id="btn-newgame" class="btn btn-primary">Nova partida</button>
     <button id="btn-recover" class="btn btn-primary">Recuperar jogo</button>
     <button id="btn-start" class="btn btn-primary">Iniciar bingo</button>
     <button id="btn-draw" class="btn btn-primary">Sortear palavra</button>

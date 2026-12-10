@@ -8,7 +8,9 @@
     newcards: el('btn-newcards'),
     restart: el('btn-restart'),
     recover: el('btn-recover'),
+    newgame: el('btn-newgame'),
   };
+  let resultadoMostrado = null;
 
   let ws;
   let st = null; // último host:state
@@ -43,8 +45,8 @@
   }
   function salvarJogo() {
     if (!st) return;
-    if (st.status !== 'lobby' && st.sorteadas.length) {
-      localStorage.setItem('bingoJogo', JSON.stringify({ sorteadas: st.sorteadas }));
+    if ((st.status === 'playing' || st.status === 'drawing') && st.sorteadas.length) {
+      localStorage.setItem('bingoJogo', JSON.stringify({ sorteadas: st.sorteadas, partida: st.partida }));
     }
   }
   function limparJogoSalvo() {
@@ -66,9 +68,6 @@
         break;
       case 'draw:result':
         if (msg.palavra !== null) sorteando = false;
-        if (msg.novosVencedores && msg.novosVencedores.length) {
-          setTimeout(() => mostrarBingo(msg.novosVencedores), 900);
-        }
         break;
       default:
         break;
@@ -85,11 +84,18 @@
       const podeRecuperar = salvo && salvo.sorteadas && salvo.sorteadas.length && !st.sorteadas.length;
       buttons.recover.textContent = podeRecuperar ? `Recuperar jogo (${salvo.sorteadas.length} palavras)` : 'Recuperar jogo';
       setButtons([...(st.players.length ? ['start'] : []), 'newcards', ...(podeRecuperar ? ['recover'] : [])]);
+      fecharResultado();
       resetReel();
       return;
     }
     renderGame();
     showScreen('game');
+    if (st.status === 'ended') {
+      setButtons(st.resultado && st.resultado.tipo === 'vencedor' ? ['newgame', 'undo'] : ['undo']);
+      renderResultado();
+      return;
+    }
+    fecharResultado();
     setButtons(['draw', 'undo', 'restart']);
     const acabou = st.restantes === 0;
     buttons.draw.disabled = sorteando || st.status === 'drawing' || acabou;
@@ -100,6 +106,9 @@
   function renderLobby() {
     el('lobby-title').textContent = st.titulo || 'Bingo Setic';
     el('lobby-subtitle').textContent = st.subtitulo || '';
+    const anteriores = (st.campeoes || []).map((c) => `partida ${c.partida}: ${c.name}`).join('  ·  ');
+    el('lobby-partida').textContent =
+      st.partida > 1 ? `PARTIDA ${st.partida}` + (anteriores ? `   //   já bateram: ${anteriores}` : '') : '';
     el('pin-value').textContent = st.pin;
     el('players-count').textContent = st.players.length;
     el('players-max').textContent = st.maxJogadores;
@@ -126,7 +135,7 @@
   }
 
   function renderGame() {
-    el('game-title').textContent = (st.titulo || 'Bingo').toUpperCase();
+    el('game-title').textContent = (st.titulo || 'Bingo').toUpperCase() + (st.partida > 1 ? ` · PARTIDA ${st.partida}` : '');
     const normais = st.sorteadas.filter((w) => w !== st.palavraAnimal);
     el('drawn-count').textContent = normais.length;
     el('words-total').textContent = st.palavras.length;
@@ -350,13 +359,51 @@
     faixaTimer = setTimeout(() => f.classList.remove('show'), 5000);
   }
 
-  // ---------- BINGO ----------
-  function mostrarBingo(nomes) {
-    el('bingo-names').textContent = nomes.map((n) => (typeof n === 'string' ? n : n.name)).join(' · ');
-    el('bingo-overlay').classList.add('show');
-    fanfarra();
+  // ---------- Fim de partida ----------
+  function renderResultado() {
+    const r = st.resultado;
+    if (!r) return fecharResultado();
+    const empate = r.tipo === 'empate';
+    const chave = `${st.partida}|${r.tipo}|${empate ? r.empatados.map((v) => v.id).join(',') : r.vencedor.id}`;
+    if (chave === resultadoMostrado) return;
+    resultadoMostrado = chave;
+
+    const overlay = el('bingo-overlay');
+    overlay.classList.toggle('empate', empate);
+    el('bingo-burst').textContent = empate ? 'EMPATE!' : 'BINGO!';
+    el('bingo-names').textContent = empate ? r.empatados.map((v) => v.name).join('  ×  ') : r.vencedor.name;
+    el('bingo-hint').textContent = empate ? '' : 'clique para fechar';
+    const box = el('tie-buttons');
+    box.innerHTML = '';
+    if (empate) {
+      r.empatados.forEach((v) => {
+        const b = document.createElement('button');
+        b.className = 'btn btn-primary show';
+        b.textContent = v.name;
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sendMsg({ type: 'host:tiebreak', id: v.id });
+        });
+        box.appendChild(b);
+      });
+    }
+    el('tie-box').style.display = empate ? '' : 'none';
+    // espera a roleta parar antes de anunciar
+    setTimeout(() => {
+      if (resultadoMostrado !== chave) return;
+      overlay.classList.add('show');
+      fanfarra();
+    }, sorteando ? 0 : 900);
   }
-  el('bingo-overlay').addEventListener('click', () => el('bingo-overlay').classList.remove('show'));
+
+  function fecharResultado() {
+    resultadoMostrado = null;
+    el('bingo-overlay').classList.remove('show');
+  }
+
+  el('bingo-overlay').addEventListener('click', () => {
+    if (!el('bingo-overlay').classList.contains('empate')) el('bingo-overlay').classList.remove('show');
+  });
 
   // ---------- Botões ----------
   function comConfirmacao(btn, acao) {
@@ -396,12 +443,16 @@
   buttons.start.addEventListener('click', limparJogoSalvo);
   buttons.recover.addEventListener('click', () => {
     const salvo = lerJogoSalvo();
-    if (salvo) sendMsg({ type: 'host:restore', sorteadas: salvo.sorteadas });
+    if (salvo) sendMsg({ type: 'host:restore', sorteadas: salvo.sorteadas, partida: salvo.partida });
+  });
+  buttons.newgame.addEventListener('click', () => {
+    limparJogoSalvo();
+    sendMsg({ type: 'host:newgame' });
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' && e.code !== 'Enter') return;
-    if (el('bingo-overlay').classList.contains('show')) {
+    if (el('bingo-overlay').classList.contains('show') && !el('bingo-overlay').classList.contains('empate')) {
       el('bingo-overlay').classList.remove('show');
       e.preventDefault();
       return;

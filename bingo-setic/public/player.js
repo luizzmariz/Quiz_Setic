@@ -9,7 +9,7 @@
   let ws;
   let myPlayerId = localStorage.getItem('bingoPlayerId');
   let st = null; // último estado recebido
-  let bingoMostrado = false;
+  let resultadoMostrado = null; // chave do último resultado exibido
   let girando = false;
 
   // estado da janela de poder
@@ -141,34 +141,36 @@
       } else {
         box.classList.remove('hit');
         el('last-word').textContent = '···';
-        el('last-label').textContent = s.status === 'lobby' ? 'aguardando o mestre começar' : 'olha pro telão!';
+        el('last-label').textContent =
+          s.status === 'lobby'
+            ? s.partida > 1 ? `partida ${s.partida}: aguardando o mestre começar` : 'aguardando o mestre começar'
+            : 'olha pro telão!';
       }
     }
 
     // Linha de status
     const status = el('status-line');
     status.classList.remove('win', 'warn');
-    if (s.bingo) {
-      status.textContent = 'BINGO! Você completou a cartela.';
+    if (s.resultado) {
+      status.textContent =
+        s.resultado.tipo === 'empate'
+          ? 'Empate! O mestre vai desempatar.'
+          : s.resultado.euVenci
+            ? 'Você bateu o BINGO! Fim da partida.'
+            : `${s.resultado.nomes[0]} bateu o bingo. Fim da partida, aguarde a próxima.`;
       status.classList.add('win');
     } else if (s.animais.length) {
       const r = Math.min(...s.animais.map((a) => a.rodadas));
       status.textContent = `${s.animais.map((a) => a.emoji).join('')} Tem bicho na sua cartela! Não dá pra bater até ele ir embora (${r === 1 ? 'na próxima rodada' : `em ${r} rodadas`}) ou sair a palavra secreta.`;
       status.classList.add('warn');
-    } else if (s.vencedores && s.vencedores.length) {
-      status.textContent = 'Já bateu: ' + s.vencedores.join(', ');
     } else if (s.status !== 'lobby') {
       const falta = s.cartela.length - qtd;
       status.textContent = falta === 1 ? 'Falta só 1 palavra!' : `Faltam ${falta} palavras`;
     } else {
-      status.textContent = 'Sua cartela está pronta. Boa sorte!';
+      status.textContent = s.partida > 1 ? `Partida ${s.partida}: sua cartela nova está pronta. Boa sorte!` : 'Sua cartela está pronta. Boa sorte!';
     }
 
-    if (s.bingo && !bingoMostrado) {
-      bingoMostrado = true;
-      el('bingo-overlay').classList.add('show');
-    }
-    if (!s.bingo) bingoMostrado = false;
+    mostrarResultado(s);
 
     // Poder
     if (s.poder === 'pendente' && poderAntes !== 'pendente') {
@@ -217,6 +219,44 @@
       if (diag && diag.includes(i)) cell.classList.add('diag');
       grid.appendChild(cell);
     });
+  }
+
+  // ---------- Fim de partida ----------
+  function juntarNomes(nomes) {
+    return nomes.length <= 1 ? nomes.join('') : nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
+  }
+
+  function mostrarResultado(s) {
+    const overlay = el('bingo-overlay');
+    const r = s.resultado;
+    if (!r) {
+      overlay.classList.remove('show');
+      resultadoMostrado = null;
+      return;
+    }
+    const chave = `${s.partida}|${r.tipo}|${r.nomes.join(',')}`;
+    if (chave === resultadoMostrado) return;
+    resultadoMostrado = chave;
+
+    const outros = r.nomes.filter((n) => n !== s.name);
+    if (r.tipo === 'empate') {
+      el('fim-titulo').textContent = 'EMPATE!';
+      el('fim-texto').textContent = r.euVenci
+        ? `Você e ${juntarNomes(outros)} bateram juntos!`
+        : `${juntarNomes(r.nomes)} bateram juntos!`;
+      el('fim-sub').textContent = 'O mestre vai desempatar. Olha pro telão!';
+    } else {
+      el('fim-titulo').textContent = 'BINGO!';
+      el('fim-texto').textContent = r.euVenci ? 'Você bateu o bingo!' : `${r.nomes[0]} bateu o bingo!`;
+      el('fim-sub').textContent = 'Fim da partida. Aguarde o mestre começar a próxima.';
+    }
+    overlay.classList.toggle('vitoria', r.euVenci);
+    // espera um instante para a pessoa ver a última palavra sendo riscada
+    setTimeout(() => {
+      if (resultadoMostrado !== chave) return;
+      overlay.classList.add('show');
+      if (navigator.vibrate) navigator.vibrate(r.euVenci ? [200, 80, 200, 80, 400] : [150, 80, 150]);
+    }, 900);
   }
 
   // ---------- Poder ----------

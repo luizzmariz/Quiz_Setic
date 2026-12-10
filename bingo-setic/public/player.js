@@ -2,6 +2,7 @@
   const screens = {
     join: document.getElementById('screen-join'),
     card: document.getElementById('screen-card'),
+    kicked: document.getElementById('screen-kicked'),
   };
   const el = (id) => document.getElementById(id);
   const DIAGONAIS = [[0, 4, 8], [2, 4, 6]];
@@ -56,6 +57,27 @@
         else handleMessage({ type: 'error', message: 'Sessão não encontrada, entre novamente.' });
         break;
       }
+
+      case 'kicked':
+        // o mestre resetou os jogadores: apaga tudo que estava guardado neste celular
+        myPlayerId = null;
+        st = null;
+        localStorage.removeItem('bingoPlayerId');
+        localStorage.removeItem('bingoCartela');
+        pararRoleta();
+        resultadoMostrado = null;
+        poderUI.aberta = false;
+        poderUI.minimizada = false;
+        el('poder-sheet').classList.remove('show');
+        el('poder-fab').classList.remove('show');
+        el('bingo-overlay').classList.remove('show');
+        el('toast').classList.remove('show');
+        if (msg.pin) el('pin-preview').textContent = 'sala ' + msg.pin;
+        el('name-input').value = '';
+        el('join-error').textContent = '';
+        showScreen('kicked');
+        if (navigator.vibrate) navigator.vibrate(200);
+        break;
 
       case 'error':
         myPlayerId = null;
@@ -434,6 +456,11 @@
     if (!name) return;
     el('join-error').textContent = '';
     sendMsg({ type: 'player:join', name });
+  });
+
+  el('btn-reconectar').addEventListener('click', () => {
+    showScreen('join');
+    el('name-input').focus();
   });
 
   el('bingo-close').addEventListener('click', () => el('bingo-overlay').classList.remove('show'));

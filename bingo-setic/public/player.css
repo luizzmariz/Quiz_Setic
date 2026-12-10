@@ -237,3 +237,12 @@
 }
 .toast.show { transform: none; }
 .toast.erro { border-color: var(--coral); }
+
+/* ---------- Desconectado ---------- */
+.kicked-icon {
+  width: 72px; height: 72px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--coral-dim); color: var(--coral); font-size: 34px; margin-bottom: 8px;
+}
+.kicked-text { max-width: 320px; line-height: 1.45; }
+.kicked-btn { max-width: 340px; margin-top: 22px; }

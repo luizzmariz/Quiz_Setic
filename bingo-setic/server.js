@@ -95,6 +95,8 @@ const state = {
   players: new Map(),
 };
 let proximoCardId = 1;
+// ids de jogadores removidos pelo "Resetar jogadores": não podem voltar com a cartela antiga
+const removidos = new Set();
 
 const hostSockets = new Set();
 
@@ -451,6 +453,34 @@ function reiniciar({ novasCartelas } = {}) {
   broadcastTudo();
 }
 
+// Tira todos os jogadores da sala e começa do zero (partida 1, cartelas e código novos)
+function resetarJogadores() {
+  for (const [id, p] of state.players.entries()) {
+    removidos.add(id);
+    if (p.ws) {
+      p.ws.role = null;
+      p.ws.playerId = null;
+    }
+  }
+  const sockets = [...state.players.values()].map((p) => p.ws);
+  state.players.clear();
+  state.cards.clear();
+  state.pin = gerarPin();
+  state.partida = 1;
+  state.campeoes = [];
+  state.cartelas = gerarCartelas(MAX_JOGADORES);
+  state.status = 'lobby';
+  state.resultado = null;
+  state.sorteadas = [];
+  state.sorteando = null;
+  state.vencedores = [];
+  state.eventos = [];
+  state.historico = [];
+  for (const ws of sockets) send(ws, { type: 'kicked', pin: state.pin });
+  broadcastHostState();
+  console.log(`Jogadores resetados (${sockets.length} removidos).`);
+}
+
 function restaurarJogo(sorteadas, partida) {
   if (state.status !== 'lobby' || state.sorteadas.length) return;
   if (Number.isInteger(partida) && partida > 0) state.partida = partida;
@@ -584,6 +614,7 @@ wss.on('connection', (ws) => {
       }
 
       case 'player:rejoin': {
+        if (removidos.has(msg.playerId)) return send(ws, { type: 'kicked', pin: state.pin });
         const p = state.players.get(msg.playerId);
         if (!p) return send(ws, { type: 'rejoin:fail' });
         p.ws = ws;
@@ -597,6 +628,7 @@ wss.on('connection', (ws) => {
 
       case 'player:restore': {
         // O servidor reiniciou e esqueceu este jogador: o celular devolve a cartela que tinha
+        if (removidos.has(msg.playerId)) return send(ws, { type: 'kicked', pin: state.pin });
         const name = String(msg.name || '').trim().slice(0, 24);
         const palavras = Array.isArray(msg.cartela) ? msg.cartela.map(String) : [];
         const ok =
@@ -647,6 +679,9 @@ wss.on('connection', (ws) => {
 
       case 'host:restore':
         if (hostSockets.has(ws) && Array.isArray(msg.sorteadas)) restaurarJogo(msg.sorteadas, msg.partida);
+        break;
+      case 'host:kickall':
+        if (hostSockets.has(ws)) resetarJogadores();
         break;
       case 'host:newgame':
         // só depois que existe um vencedor definido (empate precisa ser desempatado antes)

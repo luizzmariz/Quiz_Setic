@@ -99,12 +99,18 @@ Tudo fica em `palavras.json`:
    ganhou continua jogando e pode ganhar outra vez. No lobby, o telão mostra o
    número da partida e quem bateu nas anteriores.
 
-Outros botões (os três abaixo pedem um segundo clique para confirmar):
+Outros botões (os que apagam alguma coisa pedem um segundo clique para confirmar):
 
 - **Desfazer última**: tira a última palavra sorteada (caso tenha sorteado sem
   querer). Funciona também depois do BINGO, e aí a partida volta a valer.
 - **Reiniciar bingo**: zera o sorteio e volta ao lobby, mantendo as cartelas de cada pessoa.
 - **Gerar novas cartelas** (no lobby): sorteia combinações novas para todo mundo.
+- **Resetar jogadores**: tira todo mundo da sala e volta para a partida 1, com
+  código da sala novo. Cada celular mostra "Você foi desconectado" e o botão
+  **Reconectar**, que leva para a tela de entrada (a pessoa digita o nome de
+  novo). O celular apaga a cartela que tinha guardado, e quem estava sem
+  internet na hora também cai nessa tela quando voltar, então não fica nenhum
+  jogador antigo na sala. Use antes de começar o evento para limpar os testes.
 
 ## 3.1 Poderes da diagonal
 

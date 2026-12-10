@@ -9,6 +9,7 @@
     restart: el('btn-restart'),
     recover: el('btn-recover'),
     newgame: el('btn-newgame'),
+    kickall: el('btn-kickall'),
   };
   let resultadoMostrado = null;
 
@@ -83,7 +84,12 @@
       const salvo = lerJogoSalvo();
       const podeRecuperar = salvo && salvo.sorteadas && salvo.sorteadas.length && !st.sorteadas.length;
       buttons.recover.textContent = podeRecuperar ? `Recuperar jogo (${salvo.sorteadas.length} palavras)` : 'Recuperar jogo';
-      setButtons([...(st.players.length ? ['start'] : []), 'newcards', ...(podeRecuperar ? ['recover'] : [])]);
+      setButtons([
+        ...(st.players.length ? ['start'] : []),
+        'newcards',
+        ...(podeRecuperar ? ['recover'] : []),
+        ...(st.players.length ? ['kickall'] : []),
+      ]);
       fecharResultado();
       resetReel();
       return;
@@ -91,12 +97,12 @@
     renderGame();
     showScreen('game');
     if (st.status === 'ended') {
-      setButtons(st.resultado && st.resultado.tipo === 'vencedor' ? ['newgame', 'undo'] : ['undo']);
+      setButtons(st.resultado && st.resultado.tipo === 'vencedor' ? ['newgame', 'undo', 'kickall'] : ['undo', 'kickall']);
       renderResultado();
       return;
     }
     fecharResultado();
-    setButtons(['draw', 'undo', 'restart']);
+    setButtons(['draw', 'undo', 'restart', 'kickall']);
     const acabou = st.restantes === 0;
     buttons.draw.disabled = sorteando || st.status === 'drawing' || acabou;
     buttons.draw.textContent = acabou ? 'Todas sorteadas' : 'Sortear palavra';
@@ -438,6 +444,10 @@
     sendMsg({ type: 'host:draw' });
   });
   comConfirmacao(buttons.undo, () => sendMsg({ type: 'host:undo' }));
+  comConfirmacao(buttons.kickall, () => {
+    limparJogoSalvo();
+    sendMsg({ type: 'host:kickall' });
+  });
   comConfirmacao(buttons.restart, () => { limparJogoSalvo(); sendMsg({ type: 'host:restart' }); });
   comConfirmacao(buttons.newcards, () => { limparJogoSalvo(); sendMsg({ type: 'host:restart', novasCartelas: true }); });
   buttons.start.addEventListener('click', limparJogoSalvo);

@@ -591,24 +591,23 @@ function usarPoder(playerId, acao, alvoId) {
   const cardAlvo = state.cards.get(alvo.cardId);
 
   if (acao === 'trocar') {
-    meuCard.poder = 'usado';
-    let poderPerdido = false;
-    if (cardAlvo.poder === 'pendente') {
-      // a cartela que eu recebo já tinha diagonal marcada: o poder dela se perde
-      cardAlvo.poder = 'usado';
-      poderPerdido = true;
-    }
+    // a cartela que eu recebo já teve a diagonal feita? então não vem com poder novo
+    const recebidaSemPoder = cardAlvo.poder !== 'nenhum';
+    // o poder guardado é de quem desbloqueou: o alvo continua com ele na cartela nova
+    const alvoGuardava = cardAlvo.poder === 'pendente';
+    meuCard.poder = alvoGuardava ? 'pendente' : 'usado'; // vai para o alvo
+    if (alvoGuardava) cardAlvo.poder = 'usado'; // vem para mim, já sem poder
     [eu.cardId, alvo.cardId] = [alvo.cardId, eu.cardId];
     evento('🔄', `${eu.name} trocou de cartela com ${alvo.name}!`, true);
     send(eu.ws, {
       type: 'poder:aviso',
       emoji: '🔄',
-      texto: `Você agora está com a cartela de ${alvo.name}.` + (poderPerdido ? ' Ela já tinha uma diagonal, então não vem com poder.' : ''),
+      texto: `Você agora está com a cartela de ${alvo.name}.` + (recebidaSemPoder ? ' Ela já teve a diagonal feita, então não vem com poder.' : ''),
     });
     send(alvo.ws, {
       type: 'poder:aviso',
       emoji: '🔄',
-      texto: `${eu.name} trocou de cartela com você!` + (poderPerdido ? ' O poder da sua diagonal ficou na cartela antiga e se perdeu.' : ''),
+      texto: `${eu.name} trocou de cartela com você!` + (alvoGuardava ? ' Seu poder continua guardado: use quando quiser.' : ''),
     });
   } else if (acao === 'animal') {
     // uma palavra da cartela dele que já saiu (de preferência uma que ele já marcou)

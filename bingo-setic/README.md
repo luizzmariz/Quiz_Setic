@@ -135,9 +135,10 @@ Outros botões (os que apagam alguma coisa pedem um segundo clique para confirma
   cada cartela.
 - No celular aparece a escolha:
   - **Trocar de cartela**: a pessoa escolhe outro jogador e os dois trocam de
-    cartela do jeito que estiverem. Se a cartela recebida já tinha diagonal
-    marcada, o poder dela se perde. Se não tinha, quem recebeu pode ganhar o
-    poder quando a diagonal for marcada.
+    cartela do jeito que estiverem. Se a cartela recebida já teve a diagonal
+    feita, ela não vem com poder. Se não tinha, quem recebeu pode ganhar o
+    poder quando a diagonal for marcada. Quem tinha um poder guardado e teve
+    a cartela trocada continua com o poder, para usar quando quiser.
   - **Transformar em animal**: uma palavra que já saiu da cartela do outro
     jogador (de preferência uma que ele marcou) vira galinha, porco ou vaca
     (sorteado). A palavra não vale e não pode ser marcada por 2 rodadas.

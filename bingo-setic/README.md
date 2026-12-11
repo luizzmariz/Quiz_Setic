@@ -140,8 +140,9 @@ Outros botões (os que apagam alguma coisa pedem um segundo clique para confirma
     poder quando a diagonal for marcada.
   - **Transformar em animal**: uma palavra que já saiu da cartela do outro
     jogador (de preferência uma que ele marcou) vira galinha, porco ou vaca
-    (sorteado). A palavra é desmarcada e não pode ser marcada por 2 rodadas;
-    quando o bicho vai embora, a pessoa marca de novo.
+    (sorteado). A palavra não vale e não pode ser marcada por 2 rodadas.
+    Quando o bicho vai embora, ela volta como estava: se estava marcada,
+    volta marcada (e se isso completar a cartela, é BINGO).
 - **Palavra secreta (Fazendinha)**: só entra na roleta quando existe algum
   animal em alguma cartela. Quando sai, todos os animais vão embora. Ela pode
   sair de novo se aparecerem novos animais.

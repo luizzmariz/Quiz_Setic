@@ -424,11 +424,16 @@ function concluirSorteio(palavra) {
   state.status = state.bingos.length ? 'ended' : 'playing';
 
   const donoDoCard = new Map([...state.players.values()].map((p) => [p.cardId, p]));
+  // quando o bicho vai embora, a palavra volta como estava: marcada se estava marcada
+  const devolver = (c, a) => {
+    if (a.marcada && !c.marcadas.includes(a.palavra)) c.marcadas.push(a.palavra);
+  };
 
   if (palavra === FAZ) {
     let total = 0;
     for (const c of state.cards.values()) {
       total += c.animais.length;
+      c.animais.forEach((a) => devolver(c, a));
       c.animais = [];
     }
     evento('🐾', `${FAZ}! ${total === 1 ? 'O animal foi embora' : `Os ${total} animais foram embora`} e as palavras voltaram a valer.`, true);
@@ -441,6 +446,7 @@ function concluirSorteio(palavra) {
         if (a.rodadas > 0) {
           ficam.push(a);
         } else {
+          devolver(c, a);
           const dono = donoDoCard.get(c.id);
           const bicho = ANIMAIS[a.animal];
           evento(bicho.emoji, `${bicho.o} de ${dono ? dono.name : 'alguém'} foi embora: "${a.palavra}" voltou a valer.`);
@@ -451,6 +457,10 @@ function concluirSorteio(palavra) {
   }
 
   verificarPoderes();
+  // a palavra que voltou marcada pode completar a cartela de alguém: aí é BINGO
+  for (const [id, p] of state.players.entries()) {
+    if (!jaVenceu(id) && todasMarcadas(state.cards.get(p.cardId))) pedirBingo(id);
+  }
 
   broadcastPlayersState(() => ({ type: 'draw:result', palavra, ehAnimal: palavra === FAZ }));
   broadcastHosts({ type: 'draw:result', palavra, ehAnimal: palavra === FAZ });
@@ -608,15 +618,16 @@ function usarPoder(playerId, acao, alvoId) {
     const palavra = sortear1(marcadasDele.length ? marcadasDele : opcoes);
     const animal = sortear1(Object.keys(ANIMAIS));
     const bicho = ANIMAIS[animal];
-    cardAlvo.animais.push({ palavra, animal, rodadas: RODADAS_ANIMAL });
-    cardAlvo.marcadas = cardAlvo.marcadas.filter((w) => w !== palavra); // bicho desmarca a palavra
+    // o bicho cobre a palavra; guarda se ela estava marcada para devolver igual depois
+    cardAlvo.animais.push({ palavra, animal, rodadas: RODADAS_ANIMAL, marcada: cardAlvo.marcadas.includes(palavra) });
+    cardAlvo.marcadas = cardAlvo.marcadas.filter((w) => w !== palavra);
     meuCard.poder = 'usado';
     evento(bicho.emoji, `${eu.name} transformou "${palavra}" de ${alvo.name} em ${bicho.artigo}!`, true);
     send(eu.ws, { type: 'poder:aviso', emoji: bicho.emoji, texto: `"${palavra}" de ${alvo.name} virou ${bicho.artigo}!` });
     send(alvo.ws, {
       type: 'poder:aviso',
       emoji: bicho.emoji,
-      texto: `${eu.name} transformou sua palavra "${palavra}" em ${bicho.artigo}! Quando o bicho for embora (${RODADAS_ANIMAL} rodadas, ou antes se sair a palavra secreta), marque ela de novo.`,
+      texto: `${eu.name} transformou sua palavra "${palavra}" em ${bicho.artigo}! Ela volta como estava quando o bicho for embora (${RODADAS_ANIMAL} rodadas, ou antes se sair a palavra secreta).`,
     });
   } else {
     return erro('Poder desconhecido.');
@@ -725,6 +736,7 @@ wss.on('connection', (ws) => {
               palavra: a.palavra,
               animal: a.animal,
               rodadas: Math.min(RODADAS_ANIMAL, Math.max(1, Number(a.rodadas) || 1)),
+              marcada: !!a.marcada,
             }));
         }
         if (Array.isArray(msg.marcadas)) {

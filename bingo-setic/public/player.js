@@ -484,9 +484,6 @@
     w.classList.remove('tick');
     void w.offsetWidth;
     w.classList.add('tick');
-    document.querySelectorAll('.cell.flash').forEach((c) => c.classList.remove('flash'));
-    const cell = [...document.querySelectorAll('.cell')].find((c) => c.dataset.palavra === palavra);
-    if (cell) cell.classList.add('flash');
   }
 
   function pararRoleta() {
@@ -495,7 +492,6 @@
     girando = false;
     el('last-draw').classList.remove('drawing');
     el('last-word').classList.remove('tick');
-    document.querySelectorAll('.cell.flash').forEach((c) => c.classList.remove('flash'));
   }
 
   function popPalavra() {

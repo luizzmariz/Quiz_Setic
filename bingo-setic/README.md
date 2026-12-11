@@ -5,8 +5,8 @@ Bingo de palavras ao vivo, feito em cima da mesma base do Quiz Setic
 cada pessoa acompanha a própria cartela pelo celular.
 
 - 27 palavras no total, cartelas de 9 palavras
-- Até 50 pessoas, cada uma com uma combinação de palavras **diferente**
-  (as palavras são distribuídas de forma equilibrada: cada uma aparece em 16 ou 17 cartelas)
+- Até 70 pessoas, cada uma com uma combinação de palavras **diferente**
+  (as palavras são distribuídas de forma equilibrada: com 70 pessoas, cada uma aparece em 23 ou 24 cartelas)
 - O mestre roda uma roleta animada no telão (ou escolhe a palavra no quadro)
 - Cada jogador **marca as próprias palavras** no celular (toque + confirmação)
 - Quem marca as 9 dispara o BINGO para todo mundo; o telão mostra se a cartela
@@ -71,7 +71,7 @@ Tudo fica em `palavras.json`:
   "titulo": "Bingo Setic",
   "subtitulo": "Dinâmica de premiação",
   "palavrasPorCartela": 9,
-  "maxJogadores": 50,
+  "maxJogadores": 70,
   "tempoAnimacaoMs": 4500,
   "palavras": ["Palavra 01", "Palavra 02", "..."]
 }

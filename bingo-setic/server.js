@@ -303,8 +303,22 @@ function broadcastPlayersState(extra = () => ({})) {
   }
 }
 function broadcastTudo() {
+  if (tudoAgendado) {
+    clearTimeout(tudoAgendado);
+    tudoAgendado = null;
+  }
   broadcastHostState();
   broadcastPlayersState();
+}
+// Várias marcações/entradas no mesmo instante viram UMA atualização (a cada 60ms no máximo).
+// Com 70 pessoas marcando juntas isso evita mandar o estado inteiro 70 vezes seguidas.
+let tudoAgendado = null;
+function agendarTudo() {
+  if (tudoAgendado) return;
+  tudoAgendado = setTimeout(() => {
+    tudoAgendado = null;
+    broadcastTudo();
+  }, 60);
 }
 
 // Depois de qualquer mudança: quem completou uma diagonal (marcada e conferida) ganha poder
@@ -339,8 +353,11 @@ function marcarPalavra(playerId, palavra, marcar) {
   if (!marcar && tem) c.marcadas = c.marcadas.filter((w) => w !== palavra);
 
   verificarPoderes();
-  if (marcar && todasMarcadas(c)) pedirBingo(playerId);
-  broadcastTudo();
+  if (marcar && todasMarcadas(c)) {
+    pedirBingo(playerId);
+    return broadcastTudo(); // BINGO vai na hora
+  }
+  agendarTudo();
 }
 
 // O jogador marcou as 9: o BINGO aparece para todo mundo e a partida para
@@ -686,7 +703,7 @@ wss.on('connection', (ws) => {
         state.players.set(id, { name, cardId: card.id, ws });
         ws.role = 'player';
         ws.playerId = id;
-        broadcastTudo(); // quem está com poder precisa ver o novo jogador na lista
+        agendarTudo(); // quem está com poder precisa ver o novo jogador na lista
         break;
       }
 

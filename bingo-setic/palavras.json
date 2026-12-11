@@ -2,7 +2,7 @@
   "titulo": "Bingo Setic",
   "subtitulo": "Dinâmica de premiação",
   "palavrasPorCartela": 9,
-  "maxJogadores": 50,
+  "maxJogadores": 70,
   "tempoAnimacaoMs": 4500,
   "palavraAnimal": "Fazendinha",
   "rodadasAnimal": 2,
